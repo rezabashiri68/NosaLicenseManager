@@ -1,4 +1,4 @@
-```yaml
+
 name: Build Android APK
 
 on:
@@ -33,4 +33,3 @@ jobs:
         with:
           name: Nosa-License-Manager-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-```
