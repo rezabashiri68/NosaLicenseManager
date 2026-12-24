@@ -33,6 +33,8 @@ jobs:
           test -n "$PROJECT_DIR"
           echo "Using project: $PROJECT_DIR"
           cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
+          mkdir -p app/src/main/java/com/nosa/licensemanager
+          cp "$GITHUB_WORKSPACE/patches/MainActivity.java" app/src/main/java/com/nosa/licensemanager/MainActivity.java
 
       - name: Normalize Android Gradle plugin configuration
         shell: bash
