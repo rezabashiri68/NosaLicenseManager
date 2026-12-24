@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK from uploaded source
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -24,40 +24,26 @@ jobs:
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
 
-      - name: Extract the uploaded 0.2.0 source archive
+      - name: Extract the newly uploaded source archive
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="$GITHUB_WORKSPACE/NosaLicenseManager-0.2.0-source-fixed.zip"
-          test -f "$ARCHIVE"
+          ARCHIVE="$GITHUB_WORKSPACE/NosaLicenseManager_Source.zip.zip"
+          test -s "$ARCHIVE"
           mkdir -p /tmp/nosa-source
           unzip -q "$ARCHIVE" -d /tmp/nosa-source
-          PROJECT_DIR="$(find /tmp/nosa-source -type f -name settings.gradle -printf '%h\n' | head -n 1)"
-          test -n "$PROJECT_DIR"
-          echo "Using project: $PROJECT_DIR"
+          PROJECT_DIR="/tmp/nosa-source/NosaLicenseManager"
+          test -f "$PROJECT_DIR/settings.gradle"
+          test -f "$PROJECT_DIR/app/build.gradle"
+          test -f "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
           cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
-          mkdir -p app/src/main/java/com/nosa/licensemanager
-          cp "$GITHUB_WORKSPACE/patches/MainActivity.java" app/src/main/java/com/nosa/licensemanager/MainActivity.java
-
-      - name: Normalize Android Gradle plugin configuration
-        shell: bash
-        run: |
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          EOF
-          sed -i "s/versionCode[[:space:]]\+[0-9]*/versionCode 2/" app/build.gradle
-          sed -i "s/versionName[[:space:]]\+['\"][^'\"]*['\"]/versionName '0.2.0'/" app/build.gradle
-          grep -q "versionName '0.2.0'" app/build.gradle
-          echo "Building version 0.2.0"
 
       - name: Download Gradle
         run: |
           curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /tmp
 
-      - name: Build debug APK
+      - name: Build debug APK from uploaded source
         run: /tmp/gradle-8.9/bin/gradle --no-daemon clean assembleDebug
 
       - name: Verify APK
@@ -67,16 +53,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-0.2.0-debug-apk
+          name: Nosa-License-Manager-latest-source-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
-      - name: Publish revised APK as a public release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.2.0-revised
-          name: Nosa License Manager 0.2.0 - Revised
-          body: Public download for the revised 0.2.0 APK.
-          files: app/build/outputs/apk/debug/app-debug.apk
-          fail_on_unmatched_files: true
-          make_latest: true
+          retention-days: 30
