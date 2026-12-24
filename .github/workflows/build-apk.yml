@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -67,3 +70,13 @@ jobs:
           name: Nosa-License-Manager-0.2.0-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish revised APK as a public release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.2.0-revised
+          name: Nosa License Manager 0.2.0 - Revised
+          body: Public download for the revised 0.2.0 APK.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
+          make_latest: true
