@@ -13,14 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Load verified source archive when present
+      - name: Download verified source archive
         run: |
-          if [ -f NosaLicenseManager-0.2.0-source-fixed.zip ]; then
-            rm -rf /tmp/nosa-source
-            mkdir -p /tmp/nosa-source
-            unzip -q NosaLicenseManager-0.2.0-source-fixed.zip -d /tmp/nosa-source
-            cp -a /tmp/nosa-source/NosaLicenseManager/. .
-          fi
+          curl -fL 'https://sdmntprdenmarkeast.oaiusercontent.com/files/00000000-79cc-9210-8775-edfb36e153cb/raw?se=2026-12-24T07%3A55%3A16Z&sp=r&sv=2026-06-06&sr=b&scid=72009cc3-33b5-5c4a-8788-f318fc0049a7&skoid=76024c37-11e2-4c92-aa07-7e519fbe2d0f&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-23T21%3A48%3A32Z&ske=2026-12-24T21%3A48%3A32Z&sks=b&skv=2026-06-06&sig=G6GU53enuh4OVIsMAlnuqHWKXhA2YqzBAr5Kkpm5xek%3D' -o /tmp/nosa-source.zip
+          rm -rf /tmp/nosa-source
+          mkdir -p /tmp/nosa-source
+          unzip -q /tmp/nosa-source.zip -d /tmp/nosa-source
+          cp -a /tmp/nosa-source/NosaLicenseManager/. .
 
       - uses: actions/setup-java@v5
         with:
@@ -42,5 +41,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-debug-apk
+          name: Nosa-License-Manager-debug-apk-0.2.0
           path: app/build/outputs/apk/debug/app-debug.apk
