@@ -44,7 +44,16 @@ public class MainActivity extends Activity {
     }
     private void title(String s,String sub){ content.addView(text(s,22,INK,true),lp(-1,42)); if(sub!=null) content.addView(text(sub,13,MUTED,false),lp(-1,28)); }
     private void card(View v){ v.setBackground(bg(Color.WHITE,18)); pad(v,15,13); LinearLayout.LayoutParams p=lp(-1,-2); p.bottomMargin=dp(10); content.addView(v,p); }
-    private void metric(String label,String value,String icon,int color){ LinearLayout c=column(); TextView i=text(icon,22,color,true); c.addView(i); c.addView(text(value,27,INK,true)); c.addView(text(label,12,MUTED,false)); card(c); }
+  private View metric(String label,String value,String icon,int color){
+    LinearLayout c=column();
+    TextView i=text(icon,22,color,true);
+    c.addView(i);
+    c.addView(text(value,27,INK,true));
+    c.addView(text(label,12,MUTED,false));
+    c.setBackground(bg(Color.WHITE,18));
+    pad(c,15,13);
+    return c;
+}
     private void action(String label,String icon,Runnable run){ TextView b=text(icon+"   "+label,15,RED,true); b.setBackground(bg(Color.WHITE,14)); pad(b,14,15); b.setOnClickListener(v->run.run()); LinearLayout.LayoutParams p=lp(-1,-2); p.bottomMargin=dp(9); content.addView(b,p); }
     private void render(String page){
         if(page.equals("خانه")){ title("سلام، خوش آمدید","مدیریت فروش و مجوزها"); LinearLayout grid=row(); grid.setGravity(Gravity.TOP); LinearLayout left=column(),right=column(); grid.addView(right,new LinearLayout.LayoutParams(0,-2,1)); grid.addView(left,new LinearLayout.LayoutParams(0,-2,1)); right.addView(metric("کل مشتریان",db.count("customers"),"♙",RED)); left.addView(metric("محصولات",db.count("products"),"▣",GOLD)); right.addView(metric("فاکتورهای ثبت‌شده",db.count("sales"),"▤",GOLD)); left.addView(metric("درخواست‌های آزمایشی",db.count("requests"),"◇",RED)); content.addView(grid); title("دسترسی سریع",null); action("ثبت مشتری","＋",()->customerForm()); action("ثبت فروش آزمایشی","＋",()->showPage("فروش")); action("مدیریت محصولات","▣",()->showPage("بیشتر")); action("درخواست مجوز آزمایشی","◇",()->showPage("مجوزها")); }
