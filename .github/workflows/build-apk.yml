@@ -13,6 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Load verified source archive when present
+        run: |
+          if [ -f NosaLicenseManager-0.2.0-source-fixed.zip ]; then
+            rm -rf /tmp/nosa-source
+            mkdir -p /tmp/nosa-source
+            unzip -q NosaLicenseManager-0.2.0-source-fixed.zip -d /tmp/nosa-source
+            cp -a /tmp/nosa-source/NosaLicenseManager/. .
+          fi
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
