@@ -9,7 +9,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
 
@@ -18,10 +17,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Extract the uploaded 0.2.0 source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$GITHUB_WORKSPACE/NosaLicenseManager-0.2.0-source-fixed.zip"
+          test -f "$ARCHIVE"
+          mkdir -p /tmp/nosa-source
+          unzip -q "$ARCHIVE" -d /tmp/nosa-source
+          PROJECT_DIR="$(find /tmp/nosa-source -type f -name settings.gradle -printf '%h\n' | head -n 1)"
+          test -n "$PROJECT_DIR"
+          echo "Using project: $PROJECT_DIR"
+          cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
+
+      - name: Normalize Android Gradle plugin configuration
+        shell: bash
+        run: |
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+          sed -i "s/versionCode[[:space:]]\+[0-9]*/versionCode 2/" app/build.gradle
+          sed -i "s/versionName[[:space:]]\+['\"][^'\"]*['\"]/versionName '0.2.0'/" app/build.gradle
+          grep -q "versionName '0.2.0'" app/build.gradle
+          echo "Building version 0.2.0"
 
       - name: Download Gradle
         run: |
@@ -29,9 +53,15 @@ jobs:
           unzip -q /tmp/gradle.zip -d /tmp
 
       - name: Build debug APK
-        run: /tmp/gradle-8.9/bin/gradle --no-daemon assembleDebug
+        run: /tmp/gradle-8.9/bin/gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-debug-apk-baseline
+          name: Nosa-License-Manager-0.2.0-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
