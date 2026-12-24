@@ -2,36 +2,106 @@ name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v5
+      - name: Locate Android project
+        id: project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t candidates < <(find "$GITHUB_WORKSPACE" -type f -name settings.gradle -not -path '*/.gradle/*' -printf '%h\n' | sort)
+          project_dir=""
+          for dir in "${candidates[@]}"; do
+            if [[ -f "$dir/app/build.gradle" && -f "$dir/app/src/main/AndroidManifest.xml" ]]; then
+              java_count=$(find "$dir/app/src/main/java" -type f -name '*.java' 2>/dev/null | wc -l)
+              if [[ "$java_count" -gt 0 ]]; then
+                project_dir="$dir"
+                break
+              fi
+            fi
+          done
+          if [[ -z "$project_dir" ]]; then
+            echo 'ERROR: Could not find a Gradle Android project containing settings.gradle, app/build.gradle, AndroidManifest.xml and Java source files.'
+            echo 'Repository file layout:'
+            find "$GITHUB_WORKSPACE" -maxdepth 6 -type f | sort | head -300
+            exit 1
+          fi
+          echo "project_dir=$project_dir" >> "$GITHUB_OUTPUT"
+          echo "Selected Android project: $project_dir"
+          echo 'Java sources:'
+          find "$project_dir/app/src/main/java" -type f -name '*.java' -print
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
 
-      - name: Download Gradle
+      - name: Install Gradle
+        shell: bash
         run: |
-          curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
-          unzip -q /tmp/gradle.zip -d /tmp
+          set -euo pipefail
+          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --version
+
+      - name: Compile application Java sources
+        shell: bash
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileDebugJavaWithJavac
 
       - name: Build debug APK
-        run: /tmp/gradle-8.9/bin/gradle --no-daemon assembleDebug
+        shell: bash
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Verify APK contains application code
+        id: verify
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.project.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          apk="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk" || { echo "ERROR: APK not found at $apk"; exit 1; }
+          dex_list=$(unzip -Z1 "$apk" | grep -E '^classes([0-9]+)?\.dex$' || true)
+          [[ -n "$dex_list" ]] || { echo 'ERROR: APK has no DEX bytecode.'; exit 1; }
+          strings_file="$RUNNER_TEMP/apk-strings.txt"
+          : > "$strings_file"
+          while IFS= read -r dex; do unzip -p "$apk" "$dex" | strings >> "$strings_file"; done <<< "$dex_list"
+          grep -q 'MainActivity' "$strings_file" || { echo 'ERROR: MainActivity is missing from APK DEX.'; exit 1; }
+          grep -q 'LicenseIssuer' "$strings_file" || { echo 'ERROR: LicenseIssuer is missing from APK DEX.'; exit 1; }
+          echo "APK verified: $apk"
+          ls -lh "$apk"
+          sha256sum "$apk"
+          echo "apk_path=$apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Nosa-License-Manager-verified-debug-apk
+          path: ${{ steps.verify.outputs.apk_path }}
+          if-no-files-found: error
+          retention-days: 14
