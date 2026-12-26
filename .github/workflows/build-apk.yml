@@ -133,7 +133,7 @@ jobs:
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-verified-v0.3.6-publickey-fixed-debug-apk
+          name: Nosa-License-Manager-v0.3.7-debug-apk
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 14
