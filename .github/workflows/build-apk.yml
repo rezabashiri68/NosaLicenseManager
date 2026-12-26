@@ -8,6 +8,7 @@ on:
       - 'NosaLicenseManager_v0.3.6_PublicKeyFixed_source.zip'
       - 'maintenance/apply_v037_ui_updates.py'
       - 'maintenance/apply_v038_multi_device.py.gz.b64'
+      - 'maintenance/fix_v038_customer_summary.py'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -96,6 +97,10 @@ jobs:
           set -euo pipefail
           base64 --decode "$GITHUB_WORKSPACE/maintenance/apply_v038_multi_device.py.gz.b64" | gzip -d > "$RUNNER_TEMP/apply_v038_multi_device.py"
           python3 "$RUNNER_TEMP/apply_v038_multi_device.py"
+
+      - name: Fix v0.3.8 customer license summary
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/maintenance/fix_v038_customer_summary.py"
 
       - name: Upload extracted source for maintenance
         uses: actions/upload-artifact@v4
