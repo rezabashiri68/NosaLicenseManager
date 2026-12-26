@@ -55,6 +55,31 @@ jobs:
           test -f "$PROJECT_DIR/app/build.gradle"
           test -f "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
           test -f "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/LicenseIssuer.java"
+          # Repair PEM Java literal in the source archive: embedded line breaks must be escaped.
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, re
+          source = Path("$SOURCE_ROOT/NosaLicenseManager/app/src/main/java/com/nosa/licensemanager/LicenseIssuer.java")
+          code = source.read_text(encoding="utf-8")
+          pem = """-----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA9OjGJ1NVBZ1Dk1gT51mL
+          V28qLuwfYnJ0TsZJoxCYNQXXiChDnyDedggjDKurCfl9aMILRn/Y4xBvgIvsjTb+
+          ibDopGAzNv0uCQVa704roN7XZUsaToNWgz0hVdc7ox3Kn71XomtvIyxUza5nabyd
+          LaKiBN7y3X2siKvRi6wA0CZaoqMGLLJZkj1uRBeS98UHipnfiKx0C+NkHJjVl2fr
+          ABjVfuag96fahEv6bdX8/3AEcPkjoCamaYqsW0sN4BUZMPO4vwug2fco79Fyo0SL
+          43SQRPeP3Iy5mwfCUStP5xXrBGxuYhK6SBHxujR4S7Nd8hY1KNQRUF6VHR8fOpAp
+          U8o4D5lSi117+JCgJXWVSMstGRzKVTRdL36zQ7n5KFyS7NMLgpbyzPnAUB7AMaFr
+          4fu7TwLDFytweXU6o3EsupeCTP+LrpGfC6XmwOBYy8FqBLrU3ATUvOzto/OFgYCy
+          coF02EV4RmjPg2EoDpIyAtGa4P1VRt83hvzOqr61mqTRAgMBAAE=
+          -----END PUBLIC KEY-----
+          """
+          replacement = "    private static final String PUBLIC_KEY_PEM = " + json.dumps(pem) + ";"
+          code, count = re.subn(r"    private static final String PUBLIC_KEY_PEM = .*?;", lambda _: replacement, code, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not locate PUBLIC_KEY_PEM declaration")
+          source.write_text(code, encoding="utf-8")
+          print("PUBLIC_KEY_PEM Java string literal repaired.")
+          PY
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Compile application Java sources
