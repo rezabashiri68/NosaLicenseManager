@@ -10,6 +10,7 @@ on:
       - 'maintenance/apply_v038_multi_device.py.gz.b64'
       - 'maintenance/fix_v038_customer_summary.py'
       - 'maintenance/add_encrypted_backup_restore.py'
+      - 'maintenance/harden_encrypted_restore.py'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -106,6 +107,10 @@ jobs:
       - name: Add encrypted backup and restore
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/maintenance/add_encrypted_backup_restore.py"
+
+      - name: Harden encrypted restore with rollback
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/maintenance/harden_encrypted_restore.py"
 
       - name: Upload extracted source for maintenance
         uses: actions/upload-artifact@v4
