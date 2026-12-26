@@ -47,7 +47,7 @@ code=r'''    private void backupRestoreMenu(){new AlertDialog.Builder(this).setT
     private void showBackupError(String message){new AlertDialog.Builder(this).setTitle("عملیات ناموفق").setMessage(message+"\n\nاطلاعات فعلی برنامه حفظ می‌شوند.").setPositiveButton("باشه",null).show();}
 
 '''
-if marker not in s: throw new Error("jalali insertion marker missing");
+if marker not in s: raise SystemExit("jalali insertion marker missing")
 s=s.replace(marker,code+marker,1)
 p.write_text(s,encoding="utf-8")
 print("Encrypted backup/restore patch applied.")
