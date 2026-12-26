@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name "NosaLicenseManager_v0.3.6_source*.zip" -print -quit)
+          ARCHIVE=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name "NosaLicenseManager_v0.3.6_RSA_PSS_AndroidFix_source.zip" -print -quit)
           test -n "$ARCHIVE" && test -s "$ARCHIVE" || { echo "ERROR: v0.3.6 source archive not found in repository root."; exit 1; }
           SOURCE_ROOT="$RUNNER_TEMP/nosa-source"
           mkdir -p "$SOURCE_ROOT"
