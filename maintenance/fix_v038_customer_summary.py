@@ -12,6 +12,74 @@ b='setTitle("وضعیت مجوز — "+customerName)'
 if a in s:
     s=s.replace(a,b,1)
 
+
+# Display license and issuance-history dates in Jalali form without changing
+# the signed ISO/UTC values stored in the license or entitlement.
+start=s.index("    private void showCustomerLicenseSummary(")
+end=s.index("    private void recordIssuanceHistory()", start)
+replacement=r'''    private String displayJalaliDate(String value){
+        if(value==null||value.trim().isEmpty())return "—";
+        String raw=value.trim();
+        if(raw.length()<10)return raw;
+        String jalali=isoToJalali(raw.substring(0,10));
+        if(raw.length()>10){
+            String time=raw.substring(10).trim();
+            if(time.startsWith("T"))time=time.substring(1);
+            if(time.endsWith("Z"))time=time.substring(0,time.length()-1);
+            if(time.length()>8)time=time.substring(0,8);
+            if(!time.isEmpty())return jalali+"  "+time;
+        }
+        return jalali;
+    }
+    private void showCustomerLicenseSummary(long customerDbId,String customerName){
+        String customerId="CUS-"+customerDbId;
+        String raw=licensePrefs().getString(entitlementKey(customerId,"data"),"");
+        int max=0,registered=0;
+        String packageName="—",termType="",expiry=null,updates=null;
+        String status="مجوز ثبت‌شده‌ای برای این مشتری پیدا نشد.";
+        try{
+            if(!raw.isEmpty()){
+                org.json.JSONObject data=new org.json.JSONObject(raw);
+                max=data.optInt("maxDevices",0);
+                org.json.JSONArray devices=data.optJSONArray("fingerprints");
+                registered=devices==null?0:devices.length();
+                packageName=data.optString("packageName","—");
+                termType=data.optString("termType","");
+                expiry=data.isNull("expiresAtUtc")?null:data.optString("expiresAtUtc",null);
+                updates=data.isNull("updatesUntilUtc")?null:data.optString("updatesUntilUtc",null);
+                status="بسته: "+packageName;
+            }
+        }catch(Exception ignored){}
+        Cursor h=db.getReadableDatabase().rawQuery("SELECT COUNT(*),MAX(issued_at) FROM issuance_history WHERE customer_id=?",new String[]{customerId});
+        int issues=0;String last="—";
+        if(h.moveToFirst()){issues=h.getInt(0);last=h.getString(1)==null?"—":displayJalaliDate(h.getString(1));}
+        h.close();
+        StringBuilder message=new StringBuilder(status);
+        if(!raw.isEmpty()){
+            message.append("\nنوع مجوز: ").append("Perpetual".equals(termType)?"دائمی":"اشتراکی");
+            message.append("\nپایان اعتبار: ").append("Perpetual".equals(termType)?"بدون انقضا":displayJalaliDate(expiry));
+            message.append("\nپایان به‌روزرسانی: ").append(displayJalaliDate(updates));
+        }
+        message.append("\nظرفیت مجاز: ").append(max==0?"—":max);
+        message.append("\nدستگاه‌های ثبت‌شده: ").append(registered);
+        message.append("\nظرفیت باقی‌مانده: ").append(max==0?"—":Math.max(0,max-registered));
+        message.append("\nدفعات صدور: ").append(issues);
+        message.append("\nآخرین صدور: ").append(last);
+        Cursor history=db.getReadableDatabase().rawQuery("SELECT product,device_count,issued_at FROM issuance_history WHERE customer_id=? ORDER BY id DESC LIMIT 10",new String[]{customerId});
+        StringBuilder historyText=new StringBuilder(message).append("\n\nسوابق اخیر صدور:");
+        if(!history.moveToFirst())historyText.append("\nسابقه‌ای ثبت نشده است.");
+        else do{
+            historyText.append("\n• ").append(history.getString(0)).append(" — ")
+                .append(history.getInt(1)).append(" دستگاه — ")
+                .append(displayJalaliDate(history.getString(2)));
+        }while(history.moveToNext());
+        history.close();
+        new AlertDialog.Builder(this).setTitle("وضعیت مجوز — "+customerName)
+            .setMessage(historyText.toString()).setPositiveButton("باشه",null).show();
+    }
+'''
+s=s[:start]+replacement+s[end:]
+
 # Expose the existing-license device-add flow in the Licenses page.
 needle='            action("۲. واردکردن فایل درخواست دستگاه (.ncar)","⇧",()->pickActivationRequest());'
 replacement='            action("افزودن دستگاه به مجوز موجود","＋",()->pickExistingLicense());\n'+needle
