@@ -59,8 +59,8 @@ jobs:
           export SOURCE_ROOT
           python3 - <<'PY'
           from pathlib import Path
-          import json, re
-          source = Path("$SOURCE_ROOT/NosaLicenseManager/app/src/main/java/com/nosa/licensemanager/LicenseIssuer.java")
+          import json, os, re
+          source = Path(os.environ["SOURCE_ROOT"]) / "NosaLicenseManager/app/src/main/java/com/nosa/licensemanager/LicenseIssuer.java"
           code = source.read_text(encoding="utf-8")
           pem = """-----BEGIN PUBLIC KEY-----
           MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA9OjGJ1NVBZ1Dk1gT51mL
