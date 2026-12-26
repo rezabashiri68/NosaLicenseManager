@@ -9,6 +9,7 @@ on:
       - 'maintenance/apply_v037_ui_updates.py'
       - 'maintenance/apply_v038_multi_device.py.gz.b64'
       - 'maintenance/fix_v038_customer_summary.py'
+      - 'maintenance/add_encrypted_backup_restore.py'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
