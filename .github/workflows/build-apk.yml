@@ -7,6 +7,7 @@ on:
     paths:
       - 'NosaLicenseManager_v0.3.6_PublicKeyFixed_source.zip'
       - 'maintenance/apply_v037_ui_updates.py'
+      - 'maintenance/apply_v038_multi_device.py.gz.b64'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -88,10 +89,18 @@ jobs:
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/maintenance/apply_v037_ui_updates.py"
 
+      - name: Apply v0.3.8 multi-device licensing updates
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 --decode "$GITHUB_WORKSPACE/maintenance/apply_v038_multi_device.py.gz.b64" | gzip -d > "$RUNNER_TEMP/apply_v038_multi_device.py"
+          python3 "$RUNNER_TEMP/apply_v038_multi_device.py"
+
       - name: Upload extracted source for maintenance
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-v0.3.6-source-inspection
+          name: Nosa-License-Manager-v0.3.8-source-inspection
           path: ${{ steps.source.outputs.project_dir }}
           if-no-files-found: error
           retention-days: 2
@@ -124,6 +133,8 @@ jobs:
           while IFS= read -r DEX; do unzip -p "$APK" "$DEX" | strings >> "$STRINGS_FILE"; done <<< "$DEX_LIST"
           grep -q 'MainActivity' "$STRINGS_FILE"
           grep -q 'LicenseIssuer' "$STRINGS_FILE"
+          grep -q 'readAndVerifyLicense' "$STRINGS_FILE"
+          grep -q 'handleAdditionalDeviceRequest' "$STRINGS_FILE"
           grep -q 'SHA256withRSA/PSS' "$STRINGS_FILE"
           if grep -q 'RSASSA-PSS' "$STRINGS_FILE"; then echo 'ERROR: obsolete Android signature algorithm remains.'; exit 1; fi
           echo "APK verification passed."
@@ -133,7 +144,7 @@ jobs:
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-v0.3.7-debug-apk
+          name: Nosa-License-Manager-v0.3.8-debug-apk
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 14
