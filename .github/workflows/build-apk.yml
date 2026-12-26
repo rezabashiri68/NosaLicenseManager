@@ -36,13 +36,13 @@ jobs:
           curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
 
-      - name: Extract v0.3.5 source archive
+      - name: Extract v0.3.6 source archive
         id: source
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name "NosaLicenseManager_v0.3.5_source*.zip" -print -quit)
-          test -n "$ARCHIVE" && test -s "$ARCHIVE" || { echo "ERROR: v0.3.5 source archive not found in repository root."; exit 1; }
+          ARCHIVE=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name "NosaLicenseManager_v0.3.6_source*.zip" -print -quit)
+          test -n "$ARCHIVE" && test -s "$ARCHIVE" || { echo "ERROR: v0.3.6 source archive not found in repository root."; exit 1; }
           SOURCE_ROOT="$RUNNER_TEMP/nosa-source"
           mkdir -p "$SOURCE_ROOT"
           unzip -q "$ARCHIVE" -d "$SOURCE_ROOT"
@@ -82,6 +82,8 @@ jobs:
           while IFS= read -r DEX; do unzip -p "$APK" "$DEX" | strings >> "$STRINGS_FILE"; done <<< "$DEX_LIST"
           grep -q 'MainActivity' "$STRINGS_FILE"
           grep -q 'LicenseIssuer' "$STRINGS_FILE"
+          grep -q 'SHA256withRSA/PSS' "$STRINGS_FILE"
+          if grep -q 'RSASSA-PSS' "$STRINGS_FILE"; then echo 'ERROR: obsolete Android signature algorithm remains.'; exit 1; fi
           echo "APK verification passed."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
@@ -89,7 +91,7 @@ jobs:
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-verified-v0.3.5-debug-apk
+          name: Nosa-License-Manager-verified-v0.3.6-debug-apk
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 14
