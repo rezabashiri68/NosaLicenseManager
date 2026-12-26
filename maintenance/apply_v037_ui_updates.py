@@ -3,6 +3,14 @@ from pathlib import Path
 p = Path("app/src/main/java/com/nosa/licensemanager/MainActivity.java")
 s = p.read_text(encoding="utf-8")
 
+# Stamp the resulting app as version 0.3.7.
+gradle = Path("app/build.gradle")
+g = gradle.read_text(encoding="utf-8")
+if "versionCode 8" not in g or "versionName \'0.3.6\'" not in g:
+    raise SystemExit("Unexpected app version in source archive")
+g = g.replace("versionCode 8", "versionCode 9", 1).replace("versionName \'0.3.6\'", "versionName \'0.3.7\'", 1)
+gradle.write_text(g, encoding="utf-8")
+
 def replace_once(old, new, label):
     global s
     if old not in s:
