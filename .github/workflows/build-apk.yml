@@ -35,14 +35,13 @@ jobs:
           set -euo pipefail
           curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --version
 
-      - name: Extract the exact v0.3.3 source archive
+      - name: Extract v0.3.5 source archive
         id: source
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="$GITHUB_WORKSPACE/NosaLicenseManager_mobile_issuer_v0.3.3_source (1).zip"
+          ARCHIVE="$GITHUB_WORKSPACE/NosaLicenseManager_v0.3.5_source.zip"
           test -s "$ARCHIVE" || { echo "ERROR: Source archive not found: $ARCHIVE"; exit 1; }
           SOURCE_ROOT="$RUNNER_TEMP/nosa-source"
           mkdir -p "$SOURCE_ROOT"
@@ -54,7 +53,6 @@ jobs:
           test -f "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
           test -f "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/LicenseIssuer.java"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Using source project: $PROJECT_DIR"
 
       - name: Compile application Java sources
         working-directory: ${{ steps.source.outputs.project_dir }}
@@ -76,25 +74,22 @@ jobs:
         run: |
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK" || { echo "ERROR: APK not found: $APK"; exit 1; }
+          test -s "$APK"
           DEX_LIST=$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex$' || true)
-          test -n "$DEX_LIST" || { echo 'ERROR: APK contains no DEX bytecode.'; exit 1; }
+          test -n "$DEX_LIST"
           STRINGS_FILE="$RUNNER_TEMP/apk-strings.txt"
           : > "$STRINGS_FILE"
-          while IFS= read -r DEX; do
-            unzip -p "$APK" "$DEX" | strings >> "$STRINGS_FILE"
-          done <<< "$DEX_LIST"
-          grep -q 'MainActivity' "$STRINGS_FILE" || { echo 'ERROR: MainActivity is missing from APK.'; exit 1; }
-          grep -q 'LicenseIssuer' "$STRINGS_FILE" || { echo 'ERROR: LicenseIssuer is missing from APK.'; exit 1; }
-          echo 'APK verification passed: MainActivity and LicenseIssuer are present.'
-          ls -lh "$APK"
+          while IFS= read -r DEX; do unzip -p "$APK" "$DEX" | strings >> "$STRINGS_FILE"; done <<< "$DEX_LIST"
+          grep -q 'MainActivity' "$STRINGS_FILE"
+          grep -q 'LicenseIssuer' "$STRINGS_FILE"
+          echo "APK verification passed."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-verified-v0.3.3-debug-apk
+          name: Nosa-License-Manager-verified-v0.3.5-debug-apk
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 14
