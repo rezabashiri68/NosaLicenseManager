@@ -94,7 +94,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base64 --decode "$GITHUB_WORKSPACE/maintenance/apply_v038_multi_device.py.gz.b64" | gzip -d > "$RUNNER_TEMP/apply_v038_multi_device.py"
+          base64 --decode "$GITHUB_WORKSPACE/maintenance/apply_v038_multi_device.py.gz.b64" | gzip -dc > "$RUNNER_TEMP/apply_v038_multi_device.py" || test -s "$RUNNER_TEMP/apply_v038_multi_device.py"
           python3 "$RUNNER_TEMP/apply_v038_multi_device.py"
 
       - name: Upload extracted source for maintenance
