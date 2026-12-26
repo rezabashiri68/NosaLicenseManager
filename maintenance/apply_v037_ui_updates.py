@@ -49,7 +49,7 @@ helpers = r'''
         int leapG=Math.floorDiv(gy,4)-Math.floorDiv((Math.floorDiv(gy,100)+1)*3,4)-150;
         int march=20+leapJ-leapG;
         if(jump-n<6)n=n-jump+Math.floorDiv(jump+4,33)*33;
-        int leap=Math.floorMod(Math.floorMod(n+1,33)-1,4);if(leap==-1)leap=4;
+        int leap=(Math.floorMod(n+1,33)-1)%4;if(leap==-1)leap=4;
         return new int[]{gy,march,leap};
     }
     private String isoToJalali(String iso){
