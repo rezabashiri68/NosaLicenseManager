@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'NosaLicenseManager_v0.3.6_RSA_PSS_AndroidFix_source.zip'
   workflow_dispatch:
 
 permissions:
