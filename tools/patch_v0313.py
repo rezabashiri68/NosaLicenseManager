@@ -17,3 +17,5 @@ print("\\n===== METHOD SIGNATURES =====")
 for line in s.splitlines():
     if re.match(r"\\s*(private|public|protected)\\s+.*\\(",line):
         print(line[:300])
+
+# Trigger source-inspection build after workflow filter correction.
