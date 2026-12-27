@@ -81,7 +81,7 @@ elif 'private int cursorAfterAmountDigits(' not in s: raise SystemExit("Money fo
 
 # Replace the complete seller settings method by its signature boundary.
 import re
-seller_method = re.compile(r"(?ms)^    private void sellerInfoForm\\s*\\(\\)\\s*\\{.*?(?=^    private |\\Z)")
+seller_method = re.compile(r"(?ms)^    private void sellerInfoForm\s*\(\)\s*\{.*?(?=^    private |\Z)")
 seller_replacement = """    private void sellerInfoForm(){
         SharedPreferences sp=getSharedPreferences("seller_profile",MODE_PRIVATE);LinearLayout box=column();pad(box,18,10);
         String[] keys={"name","phone","address","email","national_id","economic_code","bank_name","bank_owner","card_number","account_number","iban","invoice_note"};
