@@ -76,6 +76,32 @@ jobs:
           test -s "$SIGNING_KEYSTORE"
           echo "ANDROID_SIGNING_KEYSTORE_FILE=$SIGNING_KEYSTORE" >> "$GITHUB_ENV"
 
+      - name: Fix Java lambda snapshot captures in reviewed source
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/nosa/licensemanager/MainActivity.java")
+          s = p.read_text(encoding="utf-8")
+          anchor = '        AlertDialog dlg=new AlertDialog.Builder(this).setTitle(editId<0?"ثبت فاکتور فروش":"ویرایش فاکتور").setView(box).setNegativeButton("انصراف",null).setPositiveButton(editId<0?"ثبت فاکتور":"ذخیره تغییرات",null).create();'
+          if s.count(anchor) != 1:
+              raise SystemExit("Expected sale dialog anchor exactly once; source was not modified.")
+          s = s.replace(anchor, '        final String originalCustomer=oldCustomer;\n        final String originalSellerSnapshot=oldSellerSnapshot;\n        final String originalBuyerPhoneSnapshot=oldBuyerPhoneSnapshot;\n        final String originalBuyerAddressSnapshot=oldBuyerAddressSnapshot;\n' + anchor, 1)
+          replacements = {
+              'String sellerSnapshot=oldSellerSnapshot;': 'String sellerSnapshot=originalSellerSnapshot;',
+              'selectedCustomer.equals(oldCustomer)&&oldBuyerPhoneSnapshot!=null&&!oldBuyerPhoneSnapshot.isEmpty()?oldBuyerPhoneSnapshot:captureBuyerSnapshot(selectedCustomer)[0]': 'selectedCustomer.equals(originalCustomer)&&originalBuyerPhoneSnapshot!=null&&!originalBuyerPhoneSnapshot.isEmpty()?originalBuyerPhoneSnapshot:captureBuyerSnapshot(selectedCustomer)[0]',
+              'selectedCustomer.equals(oldCustomer)&&oldBuyerAddressSnapshot!=null&&!oldBuyerAddressSnapshot.isEmpty()?oldBuyerAddressSnapshot:captureBuyerSnapshot(selectedCustomer)[1]': 'selectedCustomer.equals(originalCustomer)&&originalBuyerAddressSnapshot!=null&&!originalBuyerAddressSnapshot.isEmpty()?originalBuyerAddressSnapshot:captureBuyerSnapshot(selectedCustomer)[1]',
+          }
+          for old, new in replacements.items():
+              if s.count(old) != 1:
+                  raise SystemExit("Expected source expression exactly once: " + old)
+              s = s.replace(old, new, 1)
+          p.write_text(s, encoding="utf-8")
+          print("Applied effectively-final snapshot captures; original invoice snapshot behavior preserved.")
+          PY
+
       - name: Compile v0.3.9 release Java sources
         working-directory: ${{ steps.source.outputs.project_dir }}
         env:
