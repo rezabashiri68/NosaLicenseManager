@@ -192,12 +192,22 @@ jobs:
 
       - name: Compile application Java sources
         working-directory: ${{ steps.source.outputs.project_dir }}
+        env:
+          ANDROID_SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/nosa-license-manager.jks
+          ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileReleaseJavaWithJavac
 
       - name: Build signed release APK
         working-directory: ${{ steps.source.outputs.project_dir }}
+        env:
+          ANDROID_SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/nosa-license-manager.jks
+          ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:assembleRelease
