@@ -1,10 +1,10 @@
-name: Build NosaLicenseManager v0.3.11 UI fixes
+name: Build NosaLicenseManager v0.3.11 stable module pricing
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - release/v0.3.11-ui-fixes
+      - release/v0.3.11-stable-module-pricing
     paths:
       - '.github/workflows/build-v0310-ui-fixes.yml'
       - 'tools/patch_v0310.py'
