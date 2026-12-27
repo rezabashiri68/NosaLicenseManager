@@ -102,15 +102,15 @@ if old in s: s=s.replace(old,new,1)
 elif 'ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false)' not in s: raise SystemExit("Seller form block mismatch")
 
 old = '        for(int i=0;i<MODULE_IDS.length;i++){box.addView(text(MODULE_NAMES[i],13,INK,true),lp(-1,28));prices[i]=field("قیمت پایه (تومان)",InputType.TYPE_CLASS_NUMBER);prices[i].setText(formatAmount(getModulePrice(MODULE_IDS[i])));addMoneyFormatter(prices[i]);box.addView(prices[i]);}'
-new = '        for(int i=0;i<MODULE_IDS.length;i++){box.addView(text(MODULE_NAMES[i],13,INK,true),lp(-1,28));prices[i]=field("قیمت پایه (تومان)",InputType.TYPE_CLASS_NUMBER);addMoneyFormatter(prices[i]);prices[i].setText(formatAmount(getModulePrice(MODULE_IDS[i])));box.addView(prices[i]);}'
+new = '        for(int i=0;i<MODULE_IDS.length;i++){box.addView(text(MODULE_NAMES[i],13,INK,true),lp(-1,28));prices[i]=field("قیمت پایه (تومان)",InputType.TYPE_CLASS_NUMBER);prices[i].setText(formatAmount(getModulePrice(MODULE_IDS[i])));box.addView(prices[i]);}'
 if old in s: s=s.replace(old,new,1)
 elif 'addMoneyFormatter(prices[i]);prices[i].setText' not in s: raise SystemExit("Pricing input loop mismatch")
 main.write_text(s,encoding="utf-8")
 
 gradle = root / "app/build.gradle"
-g=gradle.read_text(encoding="utf-8").replace("versionCode 11","versionCode 12").replace("versionName '0.3.9'","versionName '0.3.10'")
-if "versionName '0.3.10'" not in g: raise SystemExit("Version update failed")
+g=gradle.read_text(encoding="utf-8").replace("versionCode 13","versionCode 12").replace("versionName '0.3.11'","versionName '0.3.10'")
+if "versionName '0.3.11'" not in g: raise SystemExit("Version update failed")
 gradle.write_text(g,encoding="utf-8")
-print("v0.3.10 patches applied")
+print("v0.3.11 stable module pricing patches applied")
 
 # Rebuild trigger: verification now checks the ASCII live-formatter method name.
