@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - release/v0.3.13-invoice-scroll-owner-text
+      - release/v0.3.13-invoice-pdf-pricing-fixes
     paths:
-      - '.github/workflows/build-v0313-invoice-scroll-owner-text.yml'
+      - '.github/workflows/build-v0313-invoice-pdf-pricing-fixes.yml'
       - 'tools/patch_v0313.py'
 
 permissions:
