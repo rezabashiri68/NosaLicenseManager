@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - release/v0.3.13-invoice-scroll-owner-text
+      - release/v0.3.13-invoice-pdf-pricing-fixes
     paths:
-      - '.github/workflows/build-v0313-invoice-scroll-owner-text.yml'
+      - '.github/workflows/build-v0313-invoice-pdf-pricing-fixes.yml'
       - 'tools/patch_v0313.py'
 
 permissions:
@@ -57,21 +57,13 @@ jobs:
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/tools/patch_v0310.py" "$PWD"
 
+      - name: Reapply verified v0.3.12 invoice scroll and seller settings baseline
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0312.py" "$PWD"
+
       - name: Apply v0.3.13 invoice and seller fixes
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/tools/patch_v0313.py" "$PWD"
-
-      - name: Inspect seller, pricing, preview and print implementation
-        working-directory: ${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0313.py" "$PWD"
-
-      - name: Export patched source for inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: NosaLicenseManager-v0.3.13-source-inspection
-          path: ${{ steps.source.outputs.project_dir }}/app/src/main/java/com/nosa/licensemanager/MainActivity.java
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Configure persistent release signing
         working-directory: ${{ steps.source.outputs.project_dir }}
@@ -124,8 +116,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
           grep -qi '021f3127cb9dbf2af6dc94507fc45d9a7f30f1e9d511c818e55ebe071581540e' "$RUNNER_TEMP/apk-signature.txt"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -q "versionName='0.3.12'"
-          echo "$BADGING" | grep -q "versionCode='14'"
+          echo "$BADGING" | grep -q "versionName='0.3.13'"
+          echo "$BADGING" | grep -q "versionCode='15'"
           DEX_COUNT=$(unzip -Z1 "$APK" | grep -Ec '^classes([0-9]+)?[.]dex$')
           test "$DEX_COUNT" -ge 1
           APK_SIZE=$(stat -c '%s' "$APK")
@@ -137,7 +129,7 @@ jobs:
       - name: Upload verified signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-v0.3.13-diagnostic-source
+          name: Nosa-License-Manager-v0.3.13-seller-pricing-invoice-fixes
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
