@@ -1,0 +1,26 @@
+name: Diagnose v0.3.9 module pricing crash
+on:
+  push:
+    branches:
+      - release/v0.3.9-reviewed3
+    paths:
+      - '.github/workflows/diagnose-v039-module-pricing.yml'
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract reviewed source and locate module pricing implementation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/src"
+          unzip -q NosaLicenseManager_v0.3.9_source_reviewed3.zip -d "$RUNNER_TEMP/src"
+          echo '--- java files ---'
+          find "$RUNNER_TEMP/src" -name '*.java' -print
+          echo '--- module/pricing matches ---'
+          grep -RniE 'قیمت.?گذاری|قیمت ماژول|ماژول|module' "$RUNNER_TEMP/src" --include='*.java' || true
+          echo '--- money formatter matches ---'
+          grep -RniE 'TextWatcher|addTextChangedListener|formatAmount|parseAmount' "$RUNNER_TEMP/src" --include='*.java' || true
