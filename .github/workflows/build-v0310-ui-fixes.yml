@@ -1,10 +1,10 @@
-name: Build NosaLicenseManager v0.3.10 UI fixes
+name: Build NosaLicenseManager v0.3.11 UI fixes
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - release/v0.3.10-ui-fixes
+      - release/v0.3.11-ui-fixes
     paths:
       - '.github/workflows/build-v0310-ui-fixes.yml'
       - 'tools/patch_v0310.py'
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout v0.3.10 fix branch
+      - name: Checkout v0.3.11 fix branch
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -53,7 +53,7 @@ jobs:
           grep -q "versionName '0.3.9'" "$PROJECT_DIR/app/build.gradle"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Apply v0.3.10 fixes
+      - name: Apply v0.3.11 fixes
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/tools/patch_v0310.py" "$PWD"
 
@@ -76,7 +76,7 @@ jobs:
           test -s "$SIGNING_KEYSTORE"
           echo "ANDROID_SIGNING_KEYSTORE_FILE=$SIGNING_KEYSTORE" >> "$GITHUB_ENV"
 
-      - name: Compile v0.3.10 release Java sources
+      - name: Compile v0.3.11 release Java sources
         working-directory: ${{ steps.source.outputs.project_dir }}
         env:
           ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
@@ -86,7 +86,7 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileReleaseJavaWithJavac
 
-      - name: Build signed v0.3.10 APK
+      - name: Build signed v0.3.11 APK
         working-directory: ${{ steps.source.outputs.project_dir }}
         env:
           ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
@@ -112,15 +112,15 @@ jobs:
           unzip -p "$APK" classes.dex | strings > "$RUNNER_TEMP/classes-strings.txt"
           grep -q 'MainActivity' "$RUNNER_TEMP/classes-strings.txt"
           grep -q 'LicenseIssuer' "$RUNNER_TEMP/classes-strings.txt"
-          grep -q 'cursorAfterAmountDigits' "$RUNNER_TEMP/classes-strings.txt"
-          echo "Verified v0.3.10 APK and established signing certificate."
+          grep -q 'modulePricingForm' "$RUNNER_TEMP/classes-strings.txt"
+          echo "Verified v0.3.11 APK and established signing certificate."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload verified signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-v0.3.10-ui-fixes-stable-signed-apk
+          name: Nosa-License-Manager-v0.3.11-stable-module-pricing-stable-signed-apk
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
