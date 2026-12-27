@@ -108,7 +108,7 @@ elif 'addMoneyFormatter(prices[i]);prices[i].setText' not in s: raise SystemExit
 main.write_text(s,encoding="utf-8")
 
 gradle = root / "app/build.gradle"
-g=gradle.read_text(encoding="utf-8").replace("versionCode 13","versionCode 12").replace("versionName '0.3.11'","versionName '0.3.10'")
+g=gradle.read_text(encoding="utf-8").replace("versionCode 11","versionCode 13").replace("versionName '0.3.9'","versionName '0.3.11'")
 if "versionName '0.3.11'" not in g: raise SystemExit("Version update failed")
 gradle.write_text(g,encoding="utf-8")
 print("v0.3.11 stable module pricing patches applied")
