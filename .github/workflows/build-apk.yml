@@ -130,6 +130,58 @@ jobs:
             "$GITHUB_WORKSPACE/maintenance/DeviceRegistrationPolicyTest.java"
           java -cp "$RUNNER_TEMP/device-policy-tests" com.nosa.licensemanager.DeviceRegistrationPolicyTest
 
+
+      - name: Configure persistent APK signing
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        shell: bash
+        env:
+          ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_SIGNING_KEYSTORE_BASE64}" || { echo "ERROR: ANDROID_SIGNING_KEYSTORE_BASE64 secret is missing."; exit 1; }
+          test -n "${ANDROID_SIGNING_STORE_PASSWORD}" || { echo "ERROR: ANDROID_SIGNING_STORE_PASSWORD secret is missing."; exit 1; }
+          test -n "${ANDROID_SIGNING_KEY_ALIAS}" || { echo "ERROR: ANDROID_SIGNING_KEY_ALIAS secret is missing."; exit 1; }
+          test -n "${ANDROID_SIGNING_KEY_PASSWORD}" || { echo "ERROR: ANDROID_SIGNING_KEY_PASSWORD secret is missing."; exit 1; }
+          SIGNING_KEYSTORE="$RUNNER_TEMP/nosa-license-manager.jks"
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_KEYSTORE"
+          test -s "$SIGNING_KEYSTORE"
+          export ANDROID_SIGNING_KEYSTORE_FILE="$SIGNING_KEYSTORE"
+          export PROJECT_DIR="${{ steps.source.outputs.project_dir }}"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          gradle_file = Path(os.environ["PROJECT_DIR"]) / "app/build.gradle"
+          text = gradle_file.read_text(encoding="utf-8")
+          if "signingConfigs {" in text or "buildTypes {" in text:
+              raise SystemExit("Unexpected existing signing/buildTypes configuration; refusing to overwrite it.")
+          addition = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv('ANDROID_SIGNING_KEYSTORE_FILE'))
+                      storePassword System.getenv('ANDROID_SIGNING_STORE_PASSWORD')
+                      keyAlias System.getenv('ANDROID_SIGNING_KEY_ALIAS')
+                      keyPassword System.getenv('ANDROID_SIGNING_KEY_PASSWORD')
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          """
+          pos = text.rfind("}")
+          if pos < 0:
+              raise SystemExit("Could not locate android block end in app/build.gradle")
+          text = text[:pos] + addition + text[pos:]
+          gradle_file.write_text(text, encoding="utf-8")
+          print("Persistent release signing configured.")
+          PY
+
       - name: Upload extracted source for maintenance
         uses: actions/upload-artifact@v4
         with:
@@ -142,13 +194,13 @@ jobs:
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileDebugJavaWithJavac
+          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileReleaseJavaWithJavac
 
-      - name: Build debug APK
+      - name: Build signed release APK
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:assembleDebug
+          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:assembleRelease
 
       - name: Verify APK contains application code
         id: verify
@@ -157,7 +209,7 @@ jobs:
           PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
         run: |
           set -euo pipefail
-          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           DEX_LIST=$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex$' || true)
           test -n "$DEX_LIST"
@@ -175,14 +227,15 @@ jobs:
           grep -q 'restoreEncryptedBackup' "$STRINGS_FILE"
           grep -q 'SHA256withRSA/PSS' "$STRINGS_FILE"
           if grep -q 'RSASSA-PSS' "$STRINGS_FILE"; then echo 'ERROR: obsolete Android signature algorithm remains.'; exit 1; fi
-          echo "APK verification passed."
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          echo "Signed release APK verification passed."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-v0.3.8-debug-apk
+          name: Nosa-License-Manager-v0.3.8-stable-signed-apk
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 14
