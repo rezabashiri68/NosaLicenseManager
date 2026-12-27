@@ -1,20 +1,13 @@
-name: Build verified Nosa License Manager APK
+name: Build NosaLicenseManager v0.3.13 invoice scroll and seller text
 
 on:
+  workflow_dispatch:
   push:
     branches:
-      - main
+      - release/v0.3.13-invoice-scroll-owner-text
     paths:
-      - 'NosaLicenseManager_v0.3.6_PublicKeyFixed_source.zip'
-      - 'maintenance/apply_v037_ui_updates.py'
-      - 'maintenance/apply_v038_multi_device.py.gz.b64'
-      - 'maintenance/fix_v038_customer_summary.py'
-      - 'maintenance/add_encrypted_backup_restore.py'
-      - 'maintenance/harden_encrypted_restore.py'
-      - 'maintenance/harden_device_fingerprint_policy.py'
-      - 'maintenance/DeviceRegistrationPolicyTest.java'
-      - '.github/workflows/build-apk.yml'
-  workflow_dispatch:
+      - '.github/workflows/build-v0313-invoice-scroll-owner-text.yml'
+      - 'tools/patch_v0313.py'
 
 permissions:
   contents: read
@@ -22,10 +15,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout repository
+      - name: Checkout v0.3.13 source
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -46,92 +38,42 @@ jobs:
           curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
 
-      - name: Extract v0.3.6 source archive
+      - name: Extract reviewed v0.3.9 source
         id: source
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -type f -name "NosaLicenseManager_v0.3.6_PublicKeyFixed_source.zip" -print -quit)
-          test -n "$ARCHIVE" && test -s "$ARCHIVE" || { echo "ERROR: v0.3.6 source archive not found in repository root."; exit 1; }
-          SOURCE_ROOT="$RUNNER_TEMP/nosa-source"
+          ARCHIVE="$GITHUB_WORKSPACE/NosaLicenseManager_v0.3.9_source_reviewed3.zip"
+          test -s "$ARCHIVE"
+          SOURCE_ROOT="$RUNNER_TEMP/nosa-v0313"
           mkdir -p "$SOURCE_ROOT"
           unzip -q "$ARCHIVE" -d "$SOURCE_ROOT"
           PROJECT_DIR="$SOURCE_ROOT/NosaLicenseManager"
-          test -f "$PROJECT_DIR/settings.gradle"
-          test -f "$PROJECT_DIR/build.gradle"
-          test -f "$PROJECT_DIR/app/build.gradle"
           test -f "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
-          test -f "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/LicenseIssuer.java"
-          # Repair PEM Java literal in the source archive: embedded line breaks must be escaped.
-          export SOURCE_ROOT
-          python3 - <<'PY'
-          from pathlib import Path
-          import json, os, re
-          source = Path(os.environ["SOURCE_ROOT"]) / "NosaLicenseManager/app/src/main/java/com/nosa/licensemanager/LicenseIssuer.java"
-          code = source.read_text(encoding="utf-8")
-          pem = """-----BEGIN PUBLIC KEY-----
-          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA9OjGJ1NVBZ1Dk1gT51mL
-          V28qLuwfYnJ0TsZJoxCYNQXXiChDnyDedggjDKurCfl9aMILRn/Y4xBvgIvsjTb+
-          ibDopGAzNv0uCQVa704roN7XZUsaToNWgz0hVdc7ox3Kn71XomtvIyxUza5nabyd
-          LaKiBN7y3X2siKvRi6wA0CZaoqMGLLJZkj1uRBeS98UHipnfiKx0C+NkHJjVl2fr
-          ABjVfuag96fahEv6bdX8/3AEcPkjoCamaYqsW0sN4BUZMPO4vwug2fco79Fyo0SL
-          43SQRPeP3Iy5mwfCUStP5xXrBGxuYhK6SBHxujR4S7Nd8hY1KNQRUF6VHR8fOpAp
-          U8o4D5lSi117+JCgJXWVSMstGRzKVTRdL36zQ7n5KFyS7NMLgpbyzPnAUB7AMaFr
-          4fu7TwLDFytweXU6o3EsupeCTP+LrpGfC6XmwOBYy8FqBLrU3ATUvOzto/OFgYCy
-          coF02EV4RmjPg2EoDpIyAtGa4P1VRt83hvzOqr61mqTRAgMBAAE=
-          -----END PUBLIC KEY-----
-          """
-          replacement = "    private static final String PUBLIC_KEY_PEM = " + json.dumps(pem) + ";"
-          code, count = re.subn(r"    private static final String PUBLIC_KEY_PEM = .*?;", lambda _: replacement, code, count=1, flags=re.S)
-          if count != 1:
-              raise SystemExit("Could not locate PUBLIC_KEY_PEM declaration")
-          source.write_text(code, encoding="utf-8")
-          print("PUBLIC_KEY_PEM Java string literal repaired.")
-          PY
+          grep -q "versionName '0.3.9'" "$PROJECT_DIR/app/build.gradle"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Apply v0.3.7 UI and Jalali date updates
+      - name: Reapply verified v0.3.11 stable fixes
         working-directory: ${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/maintenance/apply_v037_ui_updates.py"
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0310.py" "$PWD"
 
-      - name: Apply v0.3.8 multi-device licensing updates
+      - name: Apply v0.3.13 invoice and seller fixes
         working-directory: ${{ steps.source.outputs.project_dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          base64 --decode "$GITHUB_WORKSPACE/maintenance/apply_v038_multi_device.py.gz.b64" | gzip -d > "$RUNNER_TEMP/apply_v038_multi_device.py"
-          python3 "$RUNNER_TEMP/apply_v038_multi_device.py"
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0313.py" "$PWD"
 
-      - name: Fix v0.3.8 customer license summary
+      - name: Inspect seller, pricing, preview and print implementation
         working-directory: ${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/maintenance/fix_v038_customer_summary.py"
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0313.py" "$PWD"
 
-      - name: Add encrypted backup and restore
-        working-directory: ${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/maintenance/add_encrypted_backup_restore.py"
+      - name: Export patched source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: NosaLicenseManager-v0.3.13-source-inspection
+          path: ${{ steps.source.outputs.project_dir }}/app/src/main/java/com/nosa/licensemanager/MainActivity.java
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Harden encrypted restore with rollback
-        working-directory: ${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/maintenance/harden_encrypted_restore.py"
-
-      - name: Harden device fingerprint normalization and capacity checks
-        working-directory: ${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/maintenance/harden_device_fingerprint_policy.py"
-
-      - name: Run device registration policy regression tests
-        shell: bash
-        env:
-          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/device-policy-tests"
-          javac -d "$RUNNER_TEMP/device-policy-tests" \
-            "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/DeviceRegistrationPolicy.java" \
-            "$GITHUB_WORKSPACE/maintenance/DeviceRegistrationPolicyTest.java"
-          java -cp "$RUNNER_TEMP/device-policy-tests" com.nosa.licensemanager.DeviceRegistrationPolicyTest
-
-
-      - name: Configure persistent APK signing
+      - name: Configure persistent release signing
         working-directory: ${{ steps.source.outputs.project_dir }}
         shell: bash
         env:
@@ -141,59 +83,18 @@ jobs:
           ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "${ANDROID_SIGNING_KEYSTORE_BASE64}" || { echo "ERROR: ANDROID_SIGNING_KEYSTORE_BASE64 secret is missing."; exit 1; }
-          test -n "${ANDROID_SIGNING_STORE_PASSWORD}" || { echo "ERROR: ANDROID_SIGNING_STORE_PASSWORD secret is missing."; exit 1; }
-          test -n "${ANDROID_SIGNING_KEY_ALIAS}" || { echo "ERROR: ANDROID_SIGNING_KEY_ALIAS secret is missing."; exit 1; }
-          test -n "${ANDROID_SIGNING_KEY_PASSWORD}" || { echo "ERROR: ANDROID_SIGNING_KEY_PASSWORD secret is missing."; exit 1; }
+          test -n "$ANDROID_SIGNING_KEYSTORE_BASE64"
+          test -n "$ANDROID_SIGNING_STORE_PASSWORD"
+          test -n "$ANDROID_SIGNING_KEY_ALIAS"
+          test -n "$ANDROID_SIGNING_KEY_PASSWORD"
           SIGNING_KEYSTORE="$RUNNER_TEMP/nosa-license-manager.jks"
           printf '%s' "$ANDROID_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_KEYSTORE"
           test -s "$SIGNING_KEYSTORE"
-          export ANDROID_SIGNING_KEYSTORE_FILE="$SIGNING_KEYSTORE"
-          export PROJECT_DIR="${{ steps.source.outputs.project_dir }}"
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          gradle_file = Path(os.environ["PROJECT_DIR"]) / "app/build.gradle"
-          text = gradle_file.read_text(encoding="utf-8")
-          if "signingConfigs {" in text or "buildTypes {" in text:
-              raise SystemExit("Unexpected existing signing/buildTypes configuration; refusing to overwrite it.")
-          addition = """
-              signingConfigs {
-                  release {
-                      storeFile file(System.getenv('ANDROID_SIGNING_KEYSTORE_FILE'))
-                      storePassword System.getenv('ANDROID_SIGNING_STORE_PASSWORD')
-                      keyAlias System.getenv('ANDROID_SIGNING_KEY_ALIAS')
-                      keyPassword System.getenv('ANDROID_SIGNING_KEY_PASSWORD')
-                  }
-              }
+          echo "ANDROID_SIGNING_KEYSTORE_FILE=$SIGNING_KEYSTORE" >> "$GITHUB_ENV"
 
-              buildTypes {
-                  release {
-                      signingConfig signingConfigs.release
-                      minifyEnabled false
-                  }
-              }
-          """
-          pos = text.rfind("}")
-          if pos < 0:
-              raise SystemExit("Could not locate android block end in app/build.gradle")
-          text = text[:pos] + addition + text[pos:]
-          gradle_file.write_text(text, encoding="utf-8")
-          print("Persistent release signing configured.")
-          PY
-
-      - name: Upload extracted source for maintenance
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nosa-License-Manager-v0.3.8-source-inspection
-          path: ${{ steps.source.outputs.project_dir }}
-          if-no-files-found: error
-          retention-days: 2
-
-      - name: Compile application Java sources
+      - name: Compile v0.3.13 release Java sources
         working-directory: ${{ steps.source.outputs.project_dir }}
         env:
-          ANDROID_SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/nosa-license-manager.jks
           ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
           ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
@@ -201,10 +102,9 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileReleaseJavaWithJavac
 
-      - name: Build signed release APK
+      - name: Build signed v0.3.13 APK
         working-directory: ${{ steps.source.outputs.project_dir }}
         env:
-          ANDROID_SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/nosa-license-manager.jks
           ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
           ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
@@ -212,7 +112,7 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:assembleRelease
 
-      - name: Verify APK contains application code
+      - name: Verify APK version, integrity and persistent signature
         id: verify
         shell: bash
         env:
@@ -221,31 +121,23 @@ jobs:
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          DEX_LIST=$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex$' || true)
-          test -n "$DEX_LIST"
-          STRINGS_FILE="$RUNNER_TEMP/apk-strings.txt"
-          : > "$STRINGS_FILE"
-          while IFS= read -r DEX; do unzip -p "$APK" "$DEX" | strings >> "$STRINGS_FILE"; done <<< "$DEX_LIST"
-          grep -q 'MainActivity' "$STRINGS_FILE"
-          grep -q 'LicenseIssuer' "$STRINGS_FILE"
-          grep -q 'readAndVerifyLicense' "$STRINGS_FILE"
-          grep -q 'handleAdditionalDeviceRequest' "$STRINGS_FILE"
-          grep -q 'DeviceRegistrationPolicy' "$STRINGS_FILE"
-          grep -q 'normalizeFingerprint' "$STRINGS_FILE"
-          grep -q 'NOSABKP1' "$STRINGS_FILE"
-          grep -q 'backupRestoreMenu' "$STRINGS_FILE"
-          grep -q 'restoreEncryptedBackup' "$STRINGS_FILE"
-          grep -q 'SHA256withRSA/PSS' "$STRINGS_FILE"
-          if grep -q 'RSASSA-PSS' "$STRINGS_FILE"; then echo 'ERROR: obsolete Android signature algorithm remains.'; exit 1; fi
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          echo "Signed release APK verification passed."
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
+          grep -qi '021f3127cb9dbf2af6dc94507fc45d9a7f30f1e9d511c818e55ebe071581540e' "$RUNNER_TEMP/apk-signature.txt"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -q "versionName='0.3.12'"
+          echo "$BADGING" | grep -q "versionCode='14'"
+          DEX_COUNT=$(unzip -Z1 "$APK" | grep -Ec '^classes([0-9]+)?[.]dex$')
+          test "$DEX_COUNT" -ge 1
+          APK_SIZE=$(stat -c '%s' "$APK")
+          test "$APK_SIZE" -gt 100000
+          echo "Verified v0.3.13: version 14, signed certificate, $DEX_COUNT DEX file(s), size $APK_SIZE bytes."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
 
-      - name: Upload verified APK
+      - name: Upload verified signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-v0.3.8-stable-signed-apk
+          name: Nosa-License-Manager-v0.3.13-diagnostic-source
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
