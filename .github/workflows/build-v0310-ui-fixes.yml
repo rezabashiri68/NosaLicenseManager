@@ -107,7 +107,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
           grep -qi '021f3127cb9dbf2af6dc94507fc45d9a7f30f1e9d511c818e55ebe071581540e' "$RUNNER_TEMP/apk-signature.txt"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "versionName='0.3.10'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "versionName='0.3.11'"
           unzip -Z1 "$APK" | grep -Eq '^classes([0-9]+)?\.dex$'
           unzip -p "$APK" classes.dex | strings > "$RUNNER_TEMP/classes-strings.txt"
           grep -q 'MainActivity' "$RUNNER_TEMP/classes-strings.txt"
