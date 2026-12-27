@@ -1,4 +1,4 @@
-name: Build NosaLicenseManager v0.3.11 stable module pricing
+name: Build NosaLicenseManager v0.3.11 stable module pricing - seller settings restored
 
 on:
   workflow_dispatch:
