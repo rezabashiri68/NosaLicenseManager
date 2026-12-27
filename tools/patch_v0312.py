@@ -49,4 +49,4 @@ if new_type not in check:
     raise SystemExit("Seller owner-name text input verification failed")
 if "addMoneyFormatter(prices[i]);" in check:
     raise SystemExit("Module pricing formatter unexpectedly enabled")
-print("v0.3.12 invoice scroll and seller account-owner text patches applied")
+print("v0.3.12 invoice scroll and seller account-owner text patches applied (stable verifier)")
