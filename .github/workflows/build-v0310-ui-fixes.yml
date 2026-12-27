@@ -112,7 +112,7 @@ jobs:
           unzip -p "$APK" classes.dex | strings > "$RUNNER_TEMP/classes-strings.txt"
           grep -q 'MainActivity' "$RUNNER_TEMP/classes-strings.txt"
           grep -q 'LicenseIssuer' "$RUNNER_TEMP/classes-strings.txt"
-          grep -q 'نام صاحب حساب' "$RUNNER_TEMP/classes-strings.txt"
+          grep -q 'cursorAfterAmountDigits' "$RUNNER_TEMP/classes-strings.txt"
           echo "Verified v0.3.10 APK and established signing certificate."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
