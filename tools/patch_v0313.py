@@ -1,3 +1,4 @@
+# Diagnostic helper for the v0.3.13 source review.
 #!/usr/bin/env python3
 from pathlib import Path
 import re,sys
