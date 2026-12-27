@@ -79,7 +79,10 @@ new = '''    private int countAmountDigits(CharSequence value) {
 if old in s: s=s.replace(old,new,1)
 elif 'private int cursorAfterAmountDigits(' not in s: raise SystemExit("Money formatter block mismatch")
 
-old = '''    private void sellerInfoForm(){
+# Replace the complete seller settings method by its signature boundary.
+import re
+seller_method = re.compile(r"(?ms)^    private void sellerInfoForm\\s*\\(\\)\\s*\\{.*?(?=^    private |\\Z)")
+seller_replacement = """    private void sellerInfoForm(){
         SharedPreferences sp=getSharedPreferences("seller_profile",MODE_PRIVATE);LinearLayout box=column();pad(box,18,10);
         String[] keys={"name","phone","address","email","national_id","economic_code","bank_name","bank_owner","card_number","account_number","iban","invoice_note"};
         String[] hints={"نام فروشنده / شرکت *","شماره تماس","نشانی","ایمیل","شناسه ملی","کد اقتصادی","نام بانک","نام صاحب حساب","شماره کارت","شماره حساب","شماره شبا","توضیحات پایانی فاکتور"};
@@ -99,9 +102,11 @@ old = '''    private void sellerInfoForm(){
         });
         dlg.show();
     }
-'''
-if old in s: s=s.replace(old,new,1)
-elif 'ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false)' not in s: raise SystemExit("Seller form block mismatch")
+
+"""
+s, count = seller_method.subn(seller_replacement, s, count=1)
+if count != 1: raise SystemExit("Seller settings method signature not found or ambiguous")
+
 
 old = '        for(int i=0;i<MODULE_IDS.length;i++){box.addView(text(MODULE_NAMES[i],13,INK,true),lp(-1,28));prices[i]=field("قیمت پایه (تومان)",InputType.TYPE_CLASS_NUMBER);prices[i].setText(formatAmount(getModulePrice(MODULE_IDS[i])));addMoneyFormatter(prices[i]);box.addView(prices[i]);}'
 new = '        for(int i=0;i<MODULE_IDS.length;i++){box.addView(text(MODULE_NAMES[i],13,INK,true),lp(-1,28));prices[i]=field("قیمت پایه (تومان)",InputType.TYPE_CLASS_NUMBER);prices[i].setText(formatAmount(getModulePrice(MODULE_IDS[i])));box.addView(prices[i]);}'
