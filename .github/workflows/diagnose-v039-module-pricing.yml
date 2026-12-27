@@ -26,5 +26,7 @@ jobs:
           grep -RniE 'addMoneyFormatter|formatAmount|parseAmount|CREATE TABLE module_prices|onUpgrade' "$RUNNER_TEMP/src/NosaLicenseManager/app/src/main/java/com/nosa/licensemanager/MainActivity.java" || true
           echo '--- formatter and database source context ---'
           FILE="$RUNNER_TEMP/src/NosaLicenseManager/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
-          grep -n -A45 -B8 'addMoneyFormatter' "$FILE" | tail -180
+          sed -n '175,215p' "$FILE"
+          echo '--- module prices database table ---'
+          grep -n -A55 -B10 'module_prices' "$FILE" | tail -100
           grep -n -A80 -B8 'class DB' "$FILE" | tail -120
