@@ -61,6 +61,14 @@ jobs:
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/tools/patch_v0312.py" "$PWD"
 
+      - name: Export v0.3.12 source for maintenance review
+        uses: actions/upload-artifact@v4
+        with:
+          name: NosaLicenseManager-v0.3.12-source-review
+          path: ${{ steps.source.outputs.project_dir }}/app/src/main/java/com/nosa/licensemanager/MainActivity.java
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Configure persistent release signing
         working-directory: ${{ steps.source.outputs.project_dir }}
         shell: bash
