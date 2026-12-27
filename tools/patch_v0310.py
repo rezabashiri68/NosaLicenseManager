@@ -112,3 +112,5 @@ g=gradle.read_text(encoding="utf-8").replace("versionCode 11","versionCode 12").
 if "versionName '0.3.10'" not in g: raise SystemExit("Version update failed")
 gradle.write_text(g,encoding="utf-8")
 print("v0.3.10 patches applied")
+
+# Rebuild trigger: verification now checks the ASCII live-formatter method name.
