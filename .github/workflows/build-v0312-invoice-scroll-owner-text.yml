@@ -111,11 +111,14 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
           grep -qi '021f3127cb9dbf2af6dc94507fc45d9a7f30f1e9d511c818e55ebe071581540e' "$RUNNER_TEMP/apk-signature.txt"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "versionName='0.3.12'"
-          unzip -Z1 "$APK" | grep -Eq '^classes([0-9]+)?\.dex$'
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -q "versionName='0.3.12'"
+          echo "$BADGING" | grep -q "versionCode='14'"
+          DEX_COUNT=$(unzip -Z1 "$APK" | grep -Ec '^classes([0-9]+)?\\.dex$')
+          test "$DEX_COUNT" -ge 1
           APK_SIZE=$(stat -c '%s' "$APK")
           test "$APK_SIZE" -gt 100000
-          echo "Verified v0.3.12 APK, non-empty DEX payload, package version and persistent signing certificate."
+          echo "Verified v0.3.12: version 14, signed certificate, $DEX_COUNT DEX file(s), size $APK_SIZE bytes."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
 
