@@ -11,6 +11,8 @@ on:
       - 'maintenance/fix_v038_customer_summary.py'
       - 'maintenance/add_encrypted_backup_restore.py'
       - 'maintenance/harden_encrypted_restore.py'
+      - 'maintenance/harden_device_fingerprint_policy.py'
+      - 'maintenance/DeviceRegistrationPolicyTest.java'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -112,6 +114,22 @@ jobs:
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/maintenance/harden_encrypted_restore.py"
 
+      - name: Harden device fingerprint normalization and capacity checks
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/maintenance/harden_device_fingerprint_policy.py"
+
+      - name: Run device registration policy regression tests
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/device-policy-tests"
+          javac -d "$RUNNER_TEMP/device-policy-tests" \
+            "$PROJECT_DIR/app/src/main/java/com/nosa/licensemanager/DeviceRegistrationPolicy.java" \
+            "$GITHUB_WORKSPACE/maintenance/DeviceRegistrationPolicyTest.java"
+          java -cp "$RUNNER_TEMP/device-policy-tests" com.nosa.licensemanager.DeviceRegistrationPolicyTest
+
       - name: Upload extracted source for maintenance
         uses: actions/upload-artifact@v4
         with:
@@ -150,6 +168,8 @@ jobs:
           grep -q 'LicenseIssuer' "$STRINGS_FILE"
           grep -q 'readAndVerifyLicense' "$STRINGS_FILE"
           grep -q 'handleAdditionalDeviceRequest' "$STRINGS_FILE"
+          grep -q 'DeviceRegistrationPolicy' "$STRINGS_FILE"
+          grep -q 'normalizeFingerprint' "$STRINGS_FILE"
           grep -q 'NOSABKP1' "$STRINGS_FILE"
           grep -q 'backupRestoreMenu' "$STRINGS_FILE"
           grep -q 'restoreEncryptedBackup' "$STRINGS_FILE"
