@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+main = root / "app/src/main/java/com/nosa/licensemanager/MainActivity.java"
+s = main.read_text(encoding="utf-8")
+
+# 1) Persist revocation state and a snapshot of the issued entitlement in history.
+s = s.replace('super(MainActivity.this,"nosa_license_manager.db",null,6);',
+              'super(MainActivity.this,"nosa_license_manager.db",null,7);', 1)
+s = s.replace('issued_at TEXT)");',
+              'issued_at TEXT,status TEXT NOT NULL DEFAULT \\'active\\',revoked_at TEXT,license_data TEXT)");', 1)
+anchor = 'if(o<6){d.execSQL("ALTER TABLE sales ADD COLUMN seller_snapshot TEXT DEFAULT \\'{}\\'");'
+if anchor not in s:
+    raise SystemExit("DB v6 migration anchor not found")
+# Add the v7 migration after the complete v6 migration block, immediately before count().
+needle = '}}} String count(String table)'
+replacement = '''}}if(o<7){d.execSQL("ALTER TABLE issuance_history ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");d.execSQL("ALTER TABLE issuance_history ADD COLUMN revoked_at TEXT");d.execSQL("ALTER TABLE issuance_history ADD COLUMN license_data TEXT");}} String count(String table)'''
+if s.count(needle) != 1:
+    raise SystemExit("DB migration tail anchor mismatch")
+s = s.replace(needle, replacement, 1)
+
+# 2) Hide revoked profiles from the selectable active-license list.
+old = '''                idsList.add(id);
+                labelsList.add(o.optString("customer","مشتری")+" — "+o.optString("product","محصول"));'''
+new = '''                Cursor revoked=db.getReadableDatabase().rawQuery("SELECT COUNT(*) FROM issuance_history WHERE license_id=? AND status='revoked'",new String[]{id});
+                boolean isRevoked=revoked.moveToFirst()&&revoked.getInt(0)>0;revoked.close();
+                if(isRevoked) continue;
+                idsList.add(id);
+                labelsList.add(o.optString("customer","مشتری")+" — "+o.optString("product","محصول"));'''
+if s.count(old) != 1:
+    raise SystemExit("License profile chooser anchor mismatch")
+s = s.replace(old, new, 1)
+
+# 3) Show history statuses and add a seller-side revoke action to the customer license summary.
+old = '''        Cursor history=db.getReadableDatabase().rawQuery("SELECT product,device_count,issued_at FROM issuance_history WHERE customer_id=? ORDER BY id DESC LIMIT 10",new String[]{customerId});
+        StringBuilder historyText=new StringBuilder(message).append("\\n\\nسوابق اخیر صدور:");
+        if(!history.moveToFirst())historyText.append("\\nسابقه‌ای ثبت نشده است.");
+        else do{
+            historyText.append("\\n• ").append(history.getString(0)).append(" — ")
+                .append(history.getInt(1)).append(" دستگاه — ")
+                .append(displayJalaliDate(history.getString(2)));
+        }while(history.moveToNext());
+        history.close();
+        new AlertDialog.Builder(this).setTitle("وضعیت مجوز — "+customerName)
+            .setMessage(historyText.toString()).setPositiveButton("باشه",null).show();'''
+new = '''        Cursor history=db.getReadableDatabase().rawQuery("SELECT product,device_count,issued_at,status,revoked_at FROM issuance_history WHERE customer_id=? ORDER BY id DESC LIMIT 20",new String[]{customerId});
+        StringBuilder historyText=new StringBuilder(message).append("\\n\\nسوابق صدور:");
+        if(!history.moveToFirst())historyText.append("\\nسابقه‌ای ثبت نشده است.");
+        else do{
+            String state="revoked".equals(history.getString(3))?"باطل‌شده":"فعال";
+            historyText.append("\\n• ").append(history.getString(0)).append(" — ")
+                .append(history.getInt(1)).append(" دستگاه — ")
+                .append(displayJalaliDate(history.getString(2))).append(" — ").append(state);
+            if("revoked".equals(history.getString(3))&&history.getString(4)!=null)
+                historyText.append(" (ابطال: ").append(displayJalaliDate(history.getString(4))).append(")");
+        }while(history.moveToNext());
+        history.close();
+        AlertDialog.Builder summary=new AlertDialog.Builder(this).setTitle("وضعیت مجوز — "+customerName)
+            .setMessage(historyText.toString()).setPositiveButton("باشه",null);
+        if(!raw.isEmpty()) summary.setNeutralButton("ابطال مجوز", (d,w)->confirmRevokeCustomerLicense(customerDbId,customerName));
+        summary.show();'''
+if s.count(old) != 1:
+    raise SystemExit("Customer license history dialog anchor mismatch")
+s = s.replace(old, new, 1)
+
+# 4) Add revocation flow. This is intentionally seller-side only: no customer app or remote action.
+anchor = '    private void recordIssuanceHistory(){'
+method = '''    private void confirmRevokeCustomerLicense(long customerDbId,String customerName){
+        String customerId="CUS-"+customerDbId;
+        String raw=licensePrefs().getString(entitlementKey(customerId,"data"),"");
+        if(raw.isEmpty()){toast("برای این مشتری مجوز فعالی ثبت نشده است.");return;}
+        Cursor c=db.getReadableDatabase().rawQuery("SELECT license_id FROM issuance_history WHERE customer_id=? AND status='active' ORDER BY id DESC LIMIT 1",new String[]{customerId});
+        String licenseId=c.moveToFirst()?c.getString(0):"";c.close();
+        if(licenseId.isEmpty()){toast("شناسه مجوز فعال در سوابق پیدا نشد؛ اطلاعات حذف نشد.");return;}
+        new AlertDialog.Builder(this).setTitle("ابطال مجوز")
+            .setMessage("مجوز مشتری «"+customerName+"» در برنامه فروشنده باطل شود؟\\n\\nسوابق صدور حفظ می‌شوند و امکان صدور مجوز جایگزین وجود خواهد داشت. این عملیات فایل مجوزی را که قبلاً روی رایانه مشتری نصب شده از راه دور غیرفعال نمی‌کند.")
+            .setNegativeButton("انصراف",null).setPositiveButton("تأیید ابطال",(d,w)->revokeCustomerLicense(customerId,licenseId,raw)).show();
+    }
+    private void revokeCustomerLicense(String customerId,String licenseId,String licenseData){
+        SQLiteDatabase writable=db.getWritableDatabase();
+        writable.beginTransaction();
+        try{
+            ContentValues values=new ContentValues();
+            values.put("status","revoked");
+            values.put("revoked_at",new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new Date()));
+            values.put("license_data",licenseData);
+            int changed=writable.update("issuance_history",values,"customer_id=? AND license_id=? AND status='active'",new String[]{customerId,licenseId});
+            if(changed==0)throw new IllegalStateException("سابقه فعال این مجوز پیدا نشد؛ هیچ اطلاعاتی حذف نشد.");
+            writable.setTransactionSuccessful();
+        }finally{writable.endTransaction();}
+        SharedPreferences.Editor edit=licensePrefs().edit().remove(entitlementKey(customerId,"data"));
+        if(licenseId.equals(activeLicenseId)){
+            activeLicenseId="";
+            activationFingerprints.clear();
+            pendingActivationRequest=null;
+            edit.remove("active_license_id");
+        }
+        edit.apply();
+        toast("مجوز در برنامه فروشنده باطل شد؛ سوابق حفظ شدند.");
+        showCustomerLicenseSummary(Long.parseLong(customerId.substring(4)),licensePrefs().getString(profileKey(licenseId,"customer"),"مشتری"));
+    }
+'''
+if s.count(anchor) != 1:
+    raise SystemExit("Issuance history method anchor mismatch")
+s = s.replace(anchor, method + anchor, 1)
+
+# 5) Record new issues explicitly as active.
+old = 'v.put("issued_at",new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new Date()));db.getWritableDatabase().insert("issuance_history",null,v);'
+new = 'v.put("issued_at",new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new Date()));v.put("status","active");db.getWritableDatabase().insert("issuance_history",null,v);'
+if s.count(old) != 1:
+    raise SystemExit("Issuance history insert anchor mismatch")
+s = s.replace(old, new, 1)
+
+main.write_text(s, encoding="utf-8")
+
+# 6) Version bump.
+gradle = root / "app/build.gradle"
+g = gradle.read_text(encoding="utf-8")
+g = g.replace("versionCode 15", "versionCode 16").replace("versionName '0.3.13'", "versionName '0.3.14'")
+if "versionCode 16" not in g or "versionName '0.3.14'" not in g:
+    raise SystemExit("Version 0.3.14 update failed")
+gradle.write_text(g, encoding="utf-8")
+
+check = main.read_text(encoding="utf-8")
+for token in ("confirmRevokeCustomerLicense", "revokeCustomerLicense", "status TEXT NOT NULL DEFAULT 'active'", "license_data TEXT", "setNeutralButton(\\"ابطال مجوز\\""):
+    if token not in check:
+        raise SystemExit("Missing revocation guard: " + token)
+print("Applied v0.3.14 seller-side license revocation with preserved history and replacement issuance path.")
