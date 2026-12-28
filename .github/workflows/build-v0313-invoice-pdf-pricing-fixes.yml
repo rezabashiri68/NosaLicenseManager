@@ -1,13 +1,14 @@
-name: Build NosaLicenseManager v0.3.13 invoice scroll and seller text
+name: Build NosaLicenseManager v0.3.14 seller-side license revocation
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - release/v0.3.13-invoice-pdf-pricing-fixes
+      - release/v0.3.14-invoice-pdf-pricing-fixes
     paths:
       - '.github/workflows/build-v0313-invoice-pdf-pricing-fixes.yml'
       - 'tools/patch_v0313.py'
+      - 'tools/patch_v0314.py'
 
 permissions:
   contents: read
@@ -17,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout v0.3.13 source
+      - name: Checkout v0.3.14 source
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -61,9 +62,13 @@ jobs:
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/tools/patch_v0312.py" "$PWD"
 
-      - name: Apply v0.3.13 invoice and seller fixes
+      - name: Apply v0.3.14 invoice and seller fixes
         working-directory: ${{ steps.source.outputs.project_dir }}
         run: python3 "$GITHUB_WORKSPACE/tools/patch_v0313.py" "$PWD"
+
+      - name: Apply v0.3.14 seller-side license revocation
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0314.py" "$PWD"
 
       - name: Configure persistent release signing
         working-directory: ${{ steps.source.outputs.project_dir }}
@@ -84,7 +89,7 @@ jobs:
           test -s "$SIGNING_KEYSTORE"
           echo "ANDROID_SIGNING_KEYSTORE_FILE=$SIGNING_KEYSTORE" >> "$GITHUB_ENV"
 
-      - name: Compile v0.3.13 release Java sources
+      - name: Compile v0.3.14 release Java sources
         working-directory: ${{ steps.source.outputs.project_dir }}
         env:
           ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
@@ -94,7 +99,7 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileReleaseJavaWithJavac
 
-      - name: Build signed v0.3.13 APK
+      - name: Build signed v0.3.14 APK
         working-directory: ${{ steps.source.outputs.project_dir }}
         env:
           ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
@@ -117,19 +122,19 @@ jobs:
           grep -qi '021f3127cb9dbf2af6dc94507fc45d9a7f30f1e9d511c818e55ebe071581540e' "$RUNNER_TEMP/apk-signature.txt"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -q "versionName='0.3.13'"
-          echo "$BADGING" | grep -q "versionCode='15'"
+          echo "$BADGING" | grep -q "versionCode='16'"
           DEX_COUNT=$(unzip -Z1 "$APK" | grep -Ec '^classes([0-9]+)?[.]dex$')
           test "$DEX_COUNT" -ge 1
           APK_SIZE=$(stat -c '%s' "$APK")
           test "$APK_SIZE" -gt 100000
-          echo "Verified v0.3.13: version 14, signed certificate, $DEX_COUNT DEX file(s), size $APK_SIZE bytes."
+          echo "Verified v0.3.14: version 14, signed certificate, $DEX_COUNT DEX file(s), size $APK_SIZE bytes."
           sha256sum "$APK"
           echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload verified signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nosa-License-Manager-v0.3.13-seller-pricing-invoice-fixes
+          name: Nosa-License-Manager-v0.3.14-license-revocation
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
