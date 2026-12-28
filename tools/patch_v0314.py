@@ -128,3 +128,47 @@ for token in ("confirmRevokeCustomerLicense", "revokeCustomerLicense", "status T
     if token not in check:
         raise SystemExit("Missing revocation guard: " + token)
 print("Applied v0.3.14 seller-side license revocation with preserved history and replacement issuance path.")
+
+# 7) Expose a direct, discoverable entry point on the Licenses page.
+# The selected-license card is not the issuance-history screen; let the seller
+# open customer history directly without first navigating the issuance flow.
+anchor = 'action("انتخاب / تغییر مجوز فعال"'
+pos = s.find(anchor)
+if pos < 0:
+    raise SystemExit("Active-license selector action anchor not found")
+line_end = s.find(";", pos)
+if line_end < 0:
+    raise SystemExit("Active-license selector action statement end not found")
+visible_action = '\n        action("سوابق و ابطال مجوزها", "⊘", () -> showRevocationCustomerPicker());'
+if "showRevocationCustomerPicker()" not in s:
+    s = s[:line_end+1] + visible_action + s[line_end+1:]
+
+picker_anchor = '    private void confirmRevokeCustomerLicense(long customerDbId,String customerName){'
+picker_method = '''    private void showRevocationCustomerPicker(){
+        Cursor c=db.getReadableDatabase().rawQuery(
+            "SELECT id,name FROM customers WHERE EXISTS (SELECT 1 FROM issuance_history h WHERE h.customer_id='CUS-'||customers.id) ORDER BY name COLLATE NOCASE",null);
+        if(!c.moveToFirst()){
+            c.close();
+            new AlertDialog.Builder(this).setTitle("سوابق و ابطال مجوزها")
+                .setMessage("هنوز سابقه صدور مجوزی برای مشتریان ثبت نشده است.")
+                .setPositiveButton("باشه",null).show();
+            return;
+        }
+        java.util.ArrayList<Long> ids=new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        do{ids.add(c.getLong(0));labels.add(c.getString(1));}while(c.moveToNext());
+        c.close();
+        String[] names=labels.toArray(new String[0]);
+        new AlertDialog.Builder(this).setTitle("انتخاب مشتری برای مشاهده سوابق")
+            .setItems(names,(d,which)->showCustomerLicenseSummary(ids.get(which),names[which]))
+            .setNegativeButton("بستن",null).show();
+    }
+'''
+if "private void showRevocationCustomerPicker()" not in s:
+    if s.count(picker_anchor) != 1:
+        raise SystemExit("Revocation picker insertion anchor mismatch")
+    s = s.replace(picker_anchor,picker_method+picker_anchor,1)
+
+# Include an explicit static guard for the visible entry point.
+if 'action("سوابق و ابطال مجوزها"' not in s or "showRevocationCustomerPicker" not in s:
+    raise SystemExit("Visible revocation entry point verification failed")
