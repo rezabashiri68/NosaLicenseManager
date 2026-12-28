@@ -172,3 +172,12 @@ if "private void showRevocationCustomerPicker()" not in s:
 # Include an explicit static guard for the visible entry point.
 if 'action("سوابق و ابطال مجوزها"' not in s or "showRevocationCustomerPicker" not in s:
     raise SystemExit("Visible revocation entry point verification failed")
+
+# Persist the final UI changes as well as the earlier database/revocation changes.
+main.write_text(s, encoding="utf-8")
+
+persisted = main.read_text(encoding="utf-8")
+for token in ('action("سوابق و ابطال مجوزها"', "private void showRevocationCustomerPicker()", "confirmRevokeCustomerLicense"):
+    if token not in persisted:
+        raise SystemExit("Final source persistence verification failed: " + token)
+print("Verified visible license-history/revocation entry point is persisted in MainActivity.java.")
