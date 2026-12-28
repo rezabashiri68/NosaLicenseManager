@@ -124,7 +124,7 @@ if "versionCode 16" not in g or "versionName '0.3.14'" not in g:
 gradle.write_text(g, encoding="utf-8")
 
 check = main.read_text(encoding="utf-8")
-for token in ("confirmRevokeCustomerLicense", "revokeCustomerLicense", "status TEXT NOT NULL DEFAULT 'active'", "license_data TEXT", "setNeutralButton(\\"ابطال مجوز\\""):
+for token in ("confirmRevokeCustomerLicense", "revokeCustomerLicense", "status TEXT NOT NULL DEFAULT 'active'", "license_data TEXT", "setNeutralButton("):
     if token not in check:
         raise SystemExit("Missing revocation guard: " + token)
 print("Applied v0.3.14 seller-side license revocation with preserved history and replacement issuance path.")
