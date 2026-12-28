@@ -49,19 +49,22 @@ jobs:
           grep -q "versionName '0.3.9'" "$PROJECT_DIR/app/build.gradle"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
       - name: Reapply verified v0.3.11 stable fixes
-        working-directory: \${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0310.py" "$PWD"
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0310.py" "$PROJECT_DIR"
       - name: Reapply verified v0.3.12 invoice scroll and seller settings baseline
-        working-directory: \${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0312.py" "$PWD"
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0312.py" "$PROJECT_DIR"
       - name: Reapply verified v0.3.13 invoice and seller fixes
-        working-directory: \${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0313.py" "$PWD"
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0313.py" "$PROJECT_DIR"
       - name: Apply v0.3.14 seller-side license revocation
-        working-directory: \${{ steps.source.outputs.project_dir }}
-        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0314.py" "$PWD"
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: python3 "$GITHUB_WORKSPACE/tools/patch_v0314.py" "$PROJECT_DIR"
       - name: Configure persistent release signing
-        working-directory: \${{ steps.source.outputs.project_dir }}
         shell: bash
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: \${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
@@ -79,22 +82,24 @@ jobs:
           test -s "$SIGNING_KEYSTORE"
           echo "ANDROID_SIGNING_KEYSTORE_FILE=$SIGNING_KEYSTORE" >> "$GITHUB_ENV"
       - name: Compile v0.3.14 release Java sources
-        working-directory: \${{ steps.source.outputs.project_dir }}
         env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
           ANDROID_SIGNING_STORE_PASSWORD: \${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
           ANDROID_SIGNING_KEY_ALIAS: \${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           ANDROID_SIGNING_KEY_PASSWORD: \${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          cd "$PROJECT_DIR"
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:compileReleaseJavaWithJavac
       - name: Build signed v0.3.14 APK
-        working-directory: \${{ steps.source.outputs.project_dir }}
         env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
           ANDROID_SIGNING_STORE_PASSWORD: \${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
           ANDROID_SIGNING_KEY_ALIAS: \${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           ANDROID_SIGNING_KEY_PASSWORD: \${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          cd "$PROJECT_DIR"
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace :app:assembleRelease
       - name: Verify APK version, integrity and persistent signature
         id: verify
