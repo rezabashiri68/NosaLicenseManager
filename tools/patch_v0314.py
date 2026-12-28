@@ -11,7 +11,7 @@ s = s.replace('super(MainActivity.this,"nosa_license_manager.db",null,6);',
               'super(MainActivity.this,"nosa_license_manager.db",null,7);', 1)
 s = s.replace('issued_at TEXT)");',
               "issued_at TEXT,status TEXT NOT NULL DEFAULT 'active',revoked_at TEXT,license_data TEXT)\");", 1)
-anchor = "if(o<6){d.execSQL(\"ALTER TABLE sales ADD COLUMN seller_snapshot TEXT DEFAULT '{}'");"
+anchor = """if(o<6){d.execSQL("ALTER TABLE sales ADD COLUMN seller_snapshot TEXT DEFAULT '{}'");"""
 if anchor not in s:
     raise SystemExit("DB v6 migration anchor not found")
 # Add the v7 migration after the complete v6 migration block, immediately before count().
