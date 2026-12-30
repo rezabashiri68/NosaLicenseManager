@@ -1,3 +1,4 @@
+# Build trigger: 2026-12-30
 name: Diagnose invoice save on existing v0.3.14 installation
 
 on:
