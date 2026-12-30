@@ -45,8 +45,8 @@ for i in range(brace, len(s)):
 if catch_end is None:
     raise SystemExit("Could not locate formatter catch block.")
 s = s[:catch_start] + 'catch (Throwable ex) { android.util.Log.e("NosaDiscount", "Amount formatting failed", ex); }' + s[catch_end:]
-s = s.replace('catch(Throwable ex){showDiscountDiagnostic(ex,"محاسبه مبلغ نهایی فاکتور");}',
-              'catch(Throwable ex){android.util.Log.e("NosaDiscount","Invoice total calculation failed",ex);}', 1)
+# Any remaining diagnostic callback becomes non-interactive production logging.
+s = re.sub(r'showDiscountDiagnostic\\(ex,\\s*"[^"]*"\\)', 'android.util.Log.e("NosaDiscount", "Discount formatting/calculation failed", ex)', s)
 
 for token in ("cursorAfterAmountDigits", "Invoice inserted successfully"):
     if token not in s:
