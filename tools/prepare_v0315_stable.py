@@ -15,7 +15,12 @@ catch_block = '}catch(Exception ex){android.util.Log.e("NosaInvoiceSave","Invoic
 if s.count(catch_block) != 1:
     raise SystemExit("Expected diagnostic invoice catch block not found exactly.")
 s = s.replace(catch_block, '', 1)
-s = re.sub(r'saveStage="[^"]*";', '', s)
+# Removing the catch also removes its closing brace; retain only the click-listener brace.
+old_tail = 'showPage("فروش");}}));dlg.show();'
+if s.count(old_tail) != 1:
+    raise SystemExit("Invoice listener tail did not match exactly once.")
+s = s.replace(old_tail, 'showPage("فروش");}));dlg.show();', 1)
+s = re.sub(r'saveStage=""[^"]*";', '', s)
 
 # Keep the corrected cursor-safe amount formatter, without diagnostic dialogs.
 helper_start = s.find('    private static boolean discountDiagnosticShown = false;')
