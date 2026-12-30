@@ -39,6 +39,49 @@ s = s.replace(anchor, diagnostic + anchor, 1)
 start = s.index(anchor)
 end = s.index("    private String jalaliToday()", start)
 part = s[start:end]
+formatter_start = part.index(anchor)
+formatter_end = part.index("    }", part.index("        });", formatter_start)) + 6
+safe_formatter = """    private void addMoneyFormatter(EditText edit) {
+        edit.addTextChangedListener(new TextWatcher() {
+            private boolean changing;
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(Editable e) {
+                if (changing) return;
+                changing = true;
+                try {
+                    String raw = e.toString();
+                    int selection = edit.getSelectionStart();
+                    int cursor = selection < 0 ? raw.length() : Math.max(0, Math.min(selection, raw.length()));
+                    int digitsBeforeCursor = countAmountDigits(raw.subSequence(0, cursor));
+                    long amount = parseAmount(raw);
+                    String formatted = amount == 0 ? "" : formatAmount(amount);
+                    if (!formatted.equals(raw)) {
+                        e.replace(0, e.length(), formatted);
+                        final int target = cursorAfterAmountDigits(formatted, digitsBeforeCursor);
+                        edit.post(() -> {
+                            try {
+                                if (!edit.hasFocus()) return;
+                                int currentLength = edit.getText() == null ? 0 : edit.getText().length();
+                                int safePosition = Math.max(0, Math.min(target, currentLength));
+                                edit.setSelection(safePosition);
+                            } catch (Throwable selectionError) {
+                                showDiscountDiagnostic(selectionError, "تنظیم مکان‌نما پس از قالب‌بندی");
+                            }
+                        });
+                    }
+                } catch (Throwable ex) {
+                    showDiscountDiagnostic(ex, "قالب‌بندی سه‌رقمی هنگام تایپ");
+                } finally {
+                    changing = false;
+                }
+            }
+        });
+    }
+
+"""
+part = part[:formatter_start] + safe_formatter + part[formatter_end:]
+s = s[:start] + part + s[end:]
 old = """                } finally {
                     changing = false;
                 }"""
