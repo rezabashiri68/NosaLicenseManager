@@ -53,7 +53,12 @@ jobs:
           nl -ba "$PROJECT/app/build.gradle" | sed -n '1,100p'
           echo "===== gradle.properties ====="
           if [ -f "$PROJECT/gradle.properties" ]; then cat "$PROJECT/gradle.properties"; fi
-          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace -p "$PROJECT" :app:compileReleaseJavaWithJavac
+          # Compile-only placeholders: this diagnostic task does not package or sign an APK.
+          ANDROID_SIGNING_KEYSTORE_FILE="$RUNNER_TEMP/diagnostic-only.keystore" \
+          ANDROID_SIGNING_STORE_PASSWORD="diagnostic-only" \
+          ANDROID_SIGNING_KEY_ALIAS="diagnostic-only" \
+          ANDROID_SIGNING_KEY_PASSWORD="diagnostic-only" \
+            "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace -p "$PROJECT" :app:compileReleaseJavaWithJavac
       - name: Print invoice-save source context to run log
         env:
           PROJECT: ${{ steps.source.outputs.project }}
