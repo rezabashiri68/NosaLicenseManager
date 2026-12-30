@@ -125,12 +125,12 @@ jobs:
           test "$DEX_COUNT" -ge 1
           mkdir -p "$RUNNER_TEMP/diagnostic-update"
           cp "$APK" "$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-discount-diagnostic.apk"
-          sha256sum "$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-diagnostic-existing-data.apk"
-          echo "apk_path=$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-diagnostic-existing-data.apk" >> "$GITHUB_OUTPUT"
+          sha256sum "$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-discount-diagnostic.apk"
+          echo "apk_path=$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-discount-diagnostic.apk" >> "$GITHUB_OUTPUT"
       - name: Upload signed diagnostic update APK
         uses: actions/upload-artifact@v4
         with:
-          name: NosaLicenseManager-v0.3.14-diagnostic-existing-data
+          name: NosaLicenseManager-v0.3.14-discount-diagnostic
           path: ${{ steps.verify.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 7
