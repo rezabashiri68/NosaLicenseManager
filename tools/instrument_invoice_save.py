@@ -31,3 +31,17 @@ part = part.replace(
 s = s[:a] + part + s[b:]
 p.write_text(s, encoding="utf-8")
 print("Instrumented invoice-save handler:", p)
+
+# Temporary source inspection: print the live money formatter and invoice discount wiring.
+src = p.read_text(encoding="utf-8")
+for label, start_token, end_token in [
+    ("PARSE_AMOUNT_AND_FORMATTER", "    private long parseAmount(", "    private String jalaliToday()"),
+    ("INVOICE_DISCOUNT_WIRING", "        String[] discountTypes=", "        Runnable calculate="),
+    ("INVOICE_CALCULATION", "        Runnable calculate=", "        discountPicker.setOnClickListener")
+]:
+    start = src.find(start_token)
+    end = src.find(end_token, start + 1)
+    if start >= 0 and end > start:
+        print("\\n===== " + label + " =====\\n" + src[start:end])
+    else:
+        print("SOURCE INSPECTION ANCHOR MISSING: " + label)
