@@ -49,6 +49,10 @@ jobs:
           curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
           PROJECT="${{ steps.source.outputs.project }}"
+          echo "===== app/build.gradle signing configuration ====="
+          nl -ba "$PROJECT/app/build.gradle" | sed -n '1,100p'
+          echo "===== gradle.properties ====="
+          if [ -f "$PROJECT/gradle.properties" ]; then cat "$PROJECT/gradle.properties"; fi
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace -p "$PROJECT" :app:compileReleaseJavaWithJavac
       - name: Print invoice-save source context to run log
         env:
