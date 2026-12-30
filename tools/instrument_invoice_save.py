@@ -45,3 +45,14 @@ for label, start_token, end_token in [
         print("\\n===== " + label + " =====\\n" + src[start:end])
     else:
         print("SOURCE INSPECTION ANCHOR MISSING: " + label)
+
+# Print the complete live invoice save handler and suspicious numeric casts.
+src = p.read_text(encoding="utf-8")
+method_start = src.find("    private void saleForm(long editId)")
+method_end = src.find("    private int parseIntSafe", method_start)
+if method_start < 0 or method_end < 0:
+    raise SystemExit("Live invoice form boundaries not found during source inspection")
+print("\\n===== LIVE_INVOICE_FORM =====\\n" + src[method_start:method_end])
+import re
+for match in re.finditer(r"\\([^)]*(?:Long|Integer)[^)]*\\)\\s*[A-Za-z_$][\\w$]*", src):
+    print("SUSPICIOUS_NUMERIC_CAST:", src[max(0, match.start()-160):min(len(src), match.end()+180)])
