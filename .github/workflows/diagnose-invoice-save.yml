@@ -1,4 +1,4 @@
-name: Diagnose NosaLicenseManager invoice save path
+name: Diagnose NosaLicenseManager invoice save path (APK build)
 
 on:
   push:
