@@ -36,11 +36,23 @@ diagnostic = """    private static boolean discountDiagnosticShown = false;
 """
 s = s.replace(anchor, diagnostic + anchor, 1)
 
-start = s.index(anchor)
-end = s.index("    private String jalaliToday()", start)
-part = s[start:end]
-formatter_start = part.index(anchor)
-formatter_end = part.index("    }", part.index("        });", formatter_start)) + 6
+# Replace the complete formatter method using brace matching; do not slice by a
+# generic closing brace because nested callbacks/lambdas contain many braces.
+method_start = s.index(anchor)
+brace_start = s.index("{", method_start)
+depth = 0
+method_end = None
+for i in range(brace_start, len(s)):
+    if s[i] == "{":
+        depth += 1
+    elif s[i] == "}":
+        depth -= 1
+        if depth == 0:
+            method_end = i + 1
+            break
+if method_end is None:
+    raise SystemExit("Could not locate end of formatter method; source unchanged.")
+
 safe_formatter = """    private void addMoneyFormatter(EditText edit) {
         edit.addTextChangedListener(new TextWatcher() {
             private boolean changing;
@@ -59,16 +71,9 @@ safe_formatter = """    private void addMoneyFormatter(EditText edit) {
                     if (!formatted.equals(raw)) {
                         e.replace(0, e.length(), formatted);
                         final int target = cursorAfterAmountDigits(formatted, digitsBeforeCursor);
-                        edit.post(() -> {
-                            try {
-                                if (!edit.hasFocus()) return;
-                                int currentLength = edit.getText() == null ? 0 : edit.getText().length();
-                                int safePosition = Math.max(0, Math.min(target, currentLength));
-                                edit.setSelection(safePosition);
-                            } catch (Throwable selectionError) {
-                                showDiscountDiagnostic(selectionError, "تنظیم مکان‌نما پس از قالب‌بندی");
-                            }
-                        });
+                        int currentLength = edit.getText() == null ? 0 : edit.getText().length();
+                        int safePosition = Math.max(0, Math.min(target, currentLength));
+                        if (edit.hasFocus()) edit.setSelection(safePosition);
                     }
                 } catch (Throwable ex) {
                     showDiscountDiagnostic(ex, "قالب‌بندی سه‌رقمی هنگام تایپ");
@@ -77,24 +82,8 @@ safe_formatter = """    private void addMoneyFormatter(EditText edit) {
                 }
             }
         });
-    }
-
-"""
-part = part[:formatter_start] + safe_formatter + part[formatter_end:]
-s = s[:start] + part + s[end:]
-old = """                } finally {
-                    changing = false;
-                }"""
-new = """                } catch (Throwable ex) {
-                    showDiscountDiagnostic(ex, "قالب‌بندی سه‌رقمی هنگام تایپ");
-                } finally {
-                    changing = false;
-                }"""
-if part.count(old) != 1:
-    raise SystemExit("Formatter catch insertion point not found exactly; source unchanged.")
-part = part.replace(old, new, 1)
-s = s[:start] + part + s[end:]
-
+    }"""
+s = s[:method_start] + safe_formatter + s[method_end:]
 old_calc = 'Runnable calculate=()->{long total=0;for(int i=0;i<moduleChecks.size();i++)if(moduleChecks.get(i).isChecked())total+=modulePrices[i];long d=parseAmount(discount.getText().toString()),off=discountType[0]==1?Math.round(total*Math.min(100,d)/100.0):discountType[0]==2?Math.min(total,d):0;totalText.setText("مبلغ نهایی: "+formatAmount(Math.max(0,total-off))+" تومان");};'
 new_calc = 'Runnable calculate=()->{try{long total=0;for(int i=0;i<moduleChecks.size();i++)if(moduleChecks.get(i).isChecked())total+=modulePrices[i];long d=parseAmount(discount.getText().toString()),off=discountType[0]==1?Math.round(total*Math.min(100,d)/100.0):discountType[0]==2?Math.min(total,d):0;totalText.setText("مبلغ نهایی: "+formatAmount(Math.max(0,total-off))+" تومان");}catch(Throwable ex){showDiscountDiagnostic(ex,"محاسبه مبلغ نهایی فاکتور");}};'
 if s.count(old_calc) != 1:
