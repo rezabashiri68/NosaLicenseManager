@@ -33,14 +33,21 @@ jobs:
           python3 tools/instrument_invoice_save.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
           echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
       - name: Compile instrumented Android source
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
           PROJECT="${{ steps.source.outputs.project }}"
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace -p "$PROJECT" :app:compileReleaseJavaWithJavac
       - name: Print invoice-save source context to run log
