@@ -1,0 +1,33 @@
+from pathlib import Path
+import sys
+
+p = Path(sys.argv[1]) / "app/src/main/java/com/nosa/licensemanager/MainActivity.java"
+s = p.read_text(encoding="utf-8")
+a = s.index("    private void saleForm(long editId)")
+b = s.index("    private int parseIntSafe", a)
+part = s[a:b]
+
+start = "dlg.setOnShowListener(v->dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{"
+end = "}));dlg.show();"
+if part.count(start) != 1 or part.count(end) != 1:
+    raise SystemExit("Expected unique invoice-save handler was not found; source left unchanged.")
+
+part = part.replace(start, start + 'String saveStage="validation";try{', 1)
+part = part.replace(
+    "org.json.JSONArray ja=new org.json.JSONArray();",
+    'saveStage="build-invoice-data";org.json.JSONArray ja=new org.json.JSONArray();', 1)
+part = part.replace(
+    "String sellerSnapshot=originalSellerSnapshot;",
+    'saveStage="capture-seller-and-buyer-snapshots";String sellerSnapshot=originalSellerSnapshot;', 1)
+old = 'if(editId<0){x.put("invoice_no",nextInvoiceNumber());db.getWritableDatabase().insert("sales",null,x);}else db.getWritableDatabase().update("sales",x,"id=?",new String[]{String.valueOf(editId)});dlg.dismiss();toast(editId<0?"فاکتور ثبت شد.":"فاکتور اصلاح شد.");showPage("فروش");'
+new = 'saveStage="database-write";if(editId<0){x.put("invoice_no",nextInvoiceNumber());long insertedId=db.getWritableDatabase().insert("sales",null,x);if(insertedId<0)throw new android.database.SQLException("SQLite insert returned -1");android.util.Log.i("NosaInvoiceSave","Invoice inserted successfully; row id="+insertedId);}else{int updatedRows=db.getWritableDatabase().update("sales",x,"id=?",new String[]{String.valueOf(editId)});android.util.Log.i("NosaInvoiceSave","Invoice update completed; rows="+updatedRows);}saveStage="close-dialog-and-refresh-sales";dlg.dismiss();toast(editId<0?"فاکتور ثبت شد.":"فاکتور اصلاح شد.");showPage("فروش");'
+if part.count(old) != 1:
+    raise SystemExit("Expected database-write statement not found exactly once.")
+part = part.replace(old, new, 1)
+part = part.replace(
+    end,
+    '}catch(Exception ex){android.util.Log.e("NosaInvoiceSave","Invoice save failed at stage: "+saveStage,ex);new AlertDialog.Builder(MainActivity.this).setTitle("خطا در ثبت فاکتور").setMessage("مرحله: "+saveStage+"\\nنوع خطا: "+ex.getClass().getSimpleName()+"\\nشرح: "+(ex.getMessage()==null?"بدون شرح":ex.getMessage())+"\\n\\nجزئیات فنی در گزارش خطای برنامه ثبت شد.").setPositiveButton("باشه",null).show();}}));dlg.show();',
+    1)
+s = s[:a] + part + s[b:]
+p.write_text(s, encoding="utf-8")
+print("Instrumented invoice-save handler:", p)
