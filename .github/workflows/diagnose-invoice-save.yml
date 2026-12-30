@@ -6,6 +6,7 @@ on:
       - diagnose/invoice-save-crash
     paths:
       - '.github/workflows/diagnose-invoice-save.yml'
+      - 'tools/instrument_invoice_save.py'
   workflow_dispatch:
 
 permissions:
@@ -29,9 +30,10 @@ jobs:
           python3 tools/patch_v0312.py "$PROJECT"
           python3 tools/patch_v0313.py "$PROJECT"
           python3 tools/patch_v0314.py "$PROJECT"
+          python3 tools/instrument_invoice_save.py "$PROJECT"
           test -f "$PROJECT/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
           echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
-      - name: Print invoice-save source context to run log
+      - name: Compile instrumented Android source\n        shell: bash\n        run: |\n          set -euo pipefail\n          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"\n          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"\n          yes | sdkmanager --licenses >/dev/null || true\n          sdkmanager "platforms;android-35" "build-tools;35.0.0"\n          PROJECT="${{ steps.source.outputs.project }}"\n          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace -p "$PROJECT" :app:compileReleaseJavaWithJavac\n      - name: Print invoice-save source context to run log
         env:
           PROJECT: ${{ steps.source.outputs.project }}
         run: |
