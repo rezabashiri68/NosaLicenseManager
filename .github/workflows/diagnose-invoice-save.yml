@@ -31,6 +31,24 @@ jobs:
           python3 tools/patch_v0313.py "$PROJECT"
           python3 tools/patch_v0314.py "$PROJECT"
           python3 tools/instrument_invoice_save.py "$PROJECT"
+          # Install alongside the user's stable app; never replace or migrate its data.
+          python3 - "$PROJECT" <<'PY'
+          import sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          gradle=root/"app/build.gradle"
+          s=gradle.read_text(encoding="utf-8")
+          old="applicationId 'com.nosa.licensemanager'"
+          if s.count(old)!=1:
+              raise SystemExit("Expected applicationId declaration not found exactly once.")
+          s=s.replace(old, "applicationId 'com.nosa.licensemanager.diagnostic'", 1)
+          s=s.replace("versionName '0.1.0'", "versionName '0.3.14-diagnostic'", 1)
+          gradle.write_text(s,encoding="utf-8")
+          manifest=root/"app/src/main/AndroidManifest.xml"
+          m=manifest.read_text(encoding="utf-8")
+          m=m.replace('android:label="Nosa License Manager"', 'android:label="Nosa License Manager (Diagnostic)"', 1)
+          manifest.write_text(m,encoding="utf-8")
+          PY
           test -f "$PROJECT/app/src/main/java/com/nosa/licensemanager/MainActivity.java"
           echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
       - name: Set up Java 17
@@ -59,6 +77,24 @@ jobs:
           ANDROID_SIGNING_KEY_ALIAS="diagnostic-only" \
           ANDROID_SIGNING_KEY_PASSWORD="diagnostic-only" \
             "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace -p "$PROJECT" :app:compileReleaseJavaWithJavac
+      - name: Build side-by-side diagnostic APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT="${{ steps.source.outputs.project }}"
+          ANDROID_SIGNING_KEYSTORE_FILE="$RUNNER_TEMP/diagnostic-only.keystore" \
+          ANDROID_SIGNING_STORE_PASSWORD="diagnostic-only" \
+          ANDROID_SIGNING_KEY_ALIAS="diagnostic-only" \
+          ANDROID_SIGNING_KEY_PASSWORD="diagnostic-only" \
+            "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon --stacktrace -p "$PROJECT" :app:assembleDebug
+          mkdir -p "$RUNNER_TEMP/diagnostic-apk"
+          cp "$PROJECT/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/diagnostic-apk/NosaLicenseManager-v0.3.14-diagnostic.apk"
+      - name: Upload diagnostic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NosaLicenseManager-v0.3.14-diagnostic-apk
+          path: ${{ runner.temp }}/diagnostic-apk/NosaLicenseManager-v0.3.14-diagnostic.apk
+          retention-days: 7
       - name: Print invoice-save source context to run log
         env:
           PROJECT: ${{ steps.source.outputs.project }}
