@@ -6,6 +6,7 @@ on:
       - diagnose/invoice-save-crash
     paths:
       - '.github/workflows/build-v0315-combined-diagnostic.yml'
+      - 'tools/instrument_discount_typing.py'
   workflow_dispatch:
 
 permissions:
