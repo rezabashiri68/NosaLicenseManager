@@ -20,7 +20,7 @@ old_tail = 'showPage("فروش");}}));dlg.show();'
 if s.count(old_tail) != 1:
     raise SystemExit("Invoice listener tail did not match exactly once.")
 s = s.replace(old_tail, 'showPage("فروش");}));dlg.show();', 1)
-s = re.sub(r'saveStage=""[^"]*";', '', s)
+s = re.sub(r'saveStage="[^"]*";', '', s)
 
 # Keep the corrected cursor-safe amount formatter, without diagnostic dialogs.
 helper_start = s.find('    private static boolean discountDiagnosticShown = false;')
@@ -46,7 +46,7 @@ if catch_end is None:
     raise SystemExit("Could not locate formatter catch block.")
 s = s[:catch_start] + 'catch (Throwable ex) { android.util.Log.e("NosaDiscount", "Amount formatting failed", ex); }' + s[catch_end:]
 # Any remaining diagnostic callback becomes non-interactive production logging.
-s = re.sub(r'showDiscountDiagnostic\\(ex,\\s*"[^"]*"\\)', 'android.util.Log.e("NosaDiscount", "Discount formatting/calculation failed", ex)', s)
+s = re.sub(r'showDiscountDiagnostic\(ex,\s*"[^"]*"\)', 'android.util.Log.e("NosaDiscount", "Discount formatting/calculation failed", ex)', s)
 
 for token in ("cursorAfterAmountDigits", "Invoice inserted successfully"):
     if token not in s:
