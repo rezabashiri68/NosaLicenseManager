@@ -61,8 +61,8 @@ jobs:
               raise SystemExit("Stable applicationId is missing; refusing to build.")
           if "versionCode 16" not in s or "versionName '0.3.14'" not in s:
               raise SystemExit("Expected stable v0.3.14 version metadata was not found.")
-          s=s.replace("versionCode 16", "versionCode 17", 1)
-          s=s.replace("versionName '0.3.14'", "versionName '0.3.14-diagnostic-existing-data'", 1)
+          s=s.replace("versionCode 16", "versionCode 18", 1)
+          s=s.replace("versionName '0.3.14'", "versionName '0.3.14-discount-diagnostic'", 1)
           gradle.write_text(s,encoding="utf-8")
           manifest=root/"app/src/main/AndroidManifest.xml"
           m=manifest.read_text(encoding="utf-8")
@@ -119,12 +119,12 @@ jobs:
           grep -qi '021f3127cb9dbf2af6dc94507fc45d9a7f30f1e9d511c818e55ebe071581540e' "$RUNNER_TEMP/apk-signature.txt"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -q "package: name='com.nosa.licensemanager'"
-          echo "$BADGING" | grep -q "versionName='0.3.14-diagnostic-existing-data'"
-          echo "$BADGING" | grep -q "versionCode='17'"
+          echo "$BADGING" | grep -q "versionName='0.3.14-discount-diagnostic'"
+          echo "$BADGING" | grep -q "versionCode='18'"
           DEX_COUNT=$(unzip -Z1 "$APK" | grep -Ec '^classes([0-9]+)?[.]dex$')
           test "$DEX_COUNT" -ge 1
           mkdir -p "$RUNNER_TEMP/diagnostic-update"
-          cp "$APK" "$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-diagnostic-existing-data.apk"
+          cp "$APK" "$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-discount-diagnostic.apk"
           sha256sum "$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-diagnostic-existing-data.apk"
           echo "apk_path=$RUNNER_TEMP/diagnostic-update/NosaLicenseManager-v0.3.14-diagnostic-existing-data.apk" >> "$GITHUB_OUTPUT"
       - name: Upload signed diagnostic update APK
