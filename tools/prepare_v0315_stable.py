@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import re
 import sys
 
 root = Path(sys.argv[1])
@@ -14,6 +15,7 @@ catch_block = '}catch(Exception ex){android.util.Log.e("NosaInvoiceSave","Invoic
 if s.count(catch_block) != 1:
     raise SystemExit("Expected diagnostic invoice catch block not found exactly.")
 s = s.replace(catch_block, '', 1)
+s = re.sub(r'saveStage="[^"]*";', '', s)
 
 # Keep the corrected cursor-safe amount formatter, without diagnostic dialogs.
 helper_start = s.find('    private static boolean discountDiagnosticShown = false;')
@@ -21,15 +23,15 @@ helper_end = s.find('    private void addMoneyFormatter(EditText edit) {', helpe
 if helper_start < 0 or helper_end < 0:
     raise SystemExit("Discount diagnostic helper boundaries not found.")
 s = s[:helper_start] + s[helper_end:]
-s = s.replace('catch (Throwable ex) {\\n                    showDiscountDiagnostic(ex, "قالب‌بندی سه‌رقمی هنگام تایپ");\\n                }',
-              'catch (Throwable ex) { android.util.Log.e("NosaDiscount", "Amount formatting failed", ex); }', 1)
+s, n = re.subn(r'catch \\(Throwable ex\\) \\{\\s*showDiscountDiagnostic\\(ex, "قالب‌بندی سه‌رقمی هنگام تایپ"\\);\\s*\\}', 'catch (Throwable ex) { android.util.Log.e("NosaDiscount", "Amount formatting failed", ex); }', s, count=1)
+if n != 1: raise SystemExit("Discount formatter catch block was not replaced exactly once.")
 s = s.replace('catch(Throwable ex){showDiscountDiagnostic(ex,"محاسبه مبلغ نهایی فاکتور");}',
               'catch(Throwable ex){android.util.Log.e("NosaDiscount","Invoice total calculation failed",ex);}', 1)
 
-for token in ("cursorAfterAmountDigits", "Invoice inserted successfully", "database-write"):
+for token in ("cursorAfterAmountDigits", "Invoice inserted successfully"):
     if token not in s:
         raise SystemExit("Stable source missing required tested code: " + token)
-if "showDiscountDiagnostic" in s or "خطای تشخیصی مبلغ تخفیف" in s:
+if "showDiscountDiagnostic" in s or "خطای تشخیصی مبلغ تخفیف" in s or "saveStage=" in s:
     raise SystemExit("Diagnostic discount UI remains in stable source.")
 if 'setTitle("خطا در ثبت فاکتور")' in s:
     raise SystemExit("Diagnostic invoice-save UI remains in stable source.")
