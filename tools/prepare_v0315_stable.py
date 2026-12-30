@@ -23,8 +23,23 @@ helper_end = s.find('    private void addMoneyFormatter(EditText edit) {', helpe
 if helper_start < 0 or helper_end < 0:
     raise SystemExit("Discount diagnostic helper boundaries not found.")
 s = s[:helper_start] + s[helper_end:]
-s, n = re.subn(r'catch \\(Throwable ex\\) \\{\\s*showDiscountDiagnostic\\(ex, "قالب‌بندی سه‌رقمی هنگام تایپ"\\);\\s*\\}', 'catch (Throwable ex) { android.util.Log.e("NosaDiscount", "Amount formatting failed", ex); }', s, count=1)
-if n != 1: raise SystemExit("Discount formatter catch block was not replaced exactly once.")
+# Replace the formatter's diagnostic catch with production logging using brace matching.
+fmt = s.index('    private void addMoneyFormatter(EditText edit) {')
+catch_start = s.index('catch (Throwable ex) {', fmt)
+brace = s.index('{', catch_start)
+depth = 0
+catch_end = None
+for i in range(brace, len(s)):
+    if s[i] == '{':
+        depth += 1
+    elif s[i] == '}':
+        depth -= 1
+        if depth == 0:
+            catch_end = i + 1
+            break
+if catch_end is None:
+    raise SystemExit("Could not locate formatter catch block.")
+s = s[:catch_start] + 'catch (Throwable ex) { android.util.Log.e("NosaDiscount", "Amount formatting failed", ex); }' + s[catch_end:]
 s = s.replace('catch(Throwable ex){showDiscountDiagnostic(ex,"محاسبه مبلغ نهایی فاکتور");}',
               'catch(Throwable ex){android.util.Log.e("NosaDiscount","Invoice total calculation failed",ex);}', 1)
 
